@@ -1,5 +1,6 @@
 # Weekly security scans that need a live advisory database or the full git history: neither belongs in
-# the per-push floor, and `./dev gitleaks` / `./dev audit` run the same checks on demand locally.
+# the per-push floor. `./dev ci` runs both on the branch being pushed; this job repeats them on a schedule
+# against the default branch, so a new advisory or a leaked secret in old history is found between pushes.
 name: security
 
 on:

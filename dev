@@ -305,6 +305,31 @@ cmd_licenses() {
   ok "licenses — ${#packages[@]} runtime package(s) within the allowlist"
 }
 
+# Full locked graph (runtime + dev) and the hashed build backend; needs the live advisory database.
+# The graph is audited from a hashed export of uv.lock rather than from the synced environment: the
+# project itself is installed editable with a hatch-vcs dev version that never exists on PyPI, and
+# pip-audit --strict reports that as a collection failure. pip-audit itself comes from the locked dev
+# group, so `uv run --locked` without --no-sync lets the hosted job run this on a fresh checkout.
+# --disable-pip: both inputs are fully pinned and hashed, so pip-audit needs no temporary virtualenv
+# and installs no unpinned pip, wheel or setuptools into it. --cache-dir: pip-audit's default HTTP cache serves
+# advisory answers for up to 15 minutes, so a warm gate would pass without reaching the advisory service; a
+# fresh directory per run makes every run refresh the database or fail.
+cmd_audit() {
+  step "audit — pip-audit over the locked runtime + dev graph"
+  require_uv
+  local locked_graph audit_cache
+  new_temp_file locked_graph
+  new_temp_dir audit_cache
+  uv export --locked --all-groups --no-emit-project --no-header --format requirements.txt --quiet -o "$locked_graph" ||
+    fail "uv export failed"
+  uv run --locked pip-audit --strict --require-hashes --disable-pip --cache-dir "$audit_cache" -r "$locked_graph" ||
+    fail "pip-audit failed over the locked graph: a known vulnerability (ids above), an incomplete collection, or the advisory service was not reachable (the audit needs the network)"
+  step "audit — pip-audit over the build backend"
+  uv run --locked --no-sync pip-audit --strict --require-hashes --disable-pip --cache-dir "$audit_cache" -r build-constraints.txt ||
+    fail "pip-audit failed over the build backend: a known vulnerability (ids above), an incomplete collection, or the advisory service was not reachable (the audit needs the network)"
+  ok "audit — no known vulnerabilities"
+}
+
 # The build runs with the hashed build-backend closure, the same way the release workflow builds.
 cmd_build() {
   step "build — sdist + wheel with hashed build constraints"
@@ -441,26 +466,6 @@ cmd_sbom() {
   version="$(uv run --locked python -m hatchling version)" || fail "could not determine the project version"
   uv run --locked --no-sync python scripts/sbom_set_root_version.py sbom.cdx.json "$version" || fail "could not set the SBOM root version"
   ok "sbom — sbom.cdx.json (root version $version)"
-}
-
-# Full locked graph (runtime + dev) and the hashed build backend; needs the live advisory database.
-# The graph is audited from a hashed export of uv.lock rather than from the synced environment: the
-# project itself is installed editable with a hatch-vcs dev version that never exists on PyPI, and
-# pip-audit --strict reports that as a collection failure. pip-audit itself comes from the locked dev
-# group, so `uv run --locked` without --no-sync lets the hosted job run this on a fresh checkout.
-cmd_audit() {
-  step "audit — pip-audit over the locked runtime + dev graph"
-  require_uv
-  local locked_graph
-  new_temp_file locked_graph
-  uv export --locked --all-groups --no-emit-project --no-header --format requirements.txt --quiet -o "$locked_graph" ||
-    fail "uv export failed"
-  uv run --locked pip-audit --strict --require-hashes -r "$locked_graph" ||
-    fail "pip-audit: vulnerabilities in the locked graph or incomplete collection"
-  step "audit — pip-audit over the build backend"
-  uv run --locked --no-sync pip-audit --strict --require-hashes -r build-constraints.txt ||
-    fail "pip-audit: vulnerabilities in the build backend"
-  ok "audit — no known vulnerabilities"
 }
 
 # ── CI ───────────────────────────────────────────────────────────────────────

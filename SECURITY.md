@@ -162,8 +162,8 @@ Source of truth for what you installed is the file you verify, not the version s
 ## Dependencies
 
 There is exactly one runtime dependency, `pyyaml`. Development tools are pinned exactly, `uv.lock` and the hashed
-build constraints are committed, and the build backend is installed with hashes. A weekly job audits the locked graph
-and the build backend and scans the whole history for secrets.
+build constraints are committed, and the build backend is installed with hashes. The local gate audits the locked graph
+and the build backend before every push; a weekly job repeats that audit and scans the whole history for secrets.
 
 ## Scope
 

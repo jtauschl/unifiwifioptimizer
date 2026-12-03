@@ -198,12 +198,38 @@ def test_the_uv_version_is_one_value_across_workflows_and_the_dev_wrapper(releas
     assert len(set(versions.values())) == 1, versions
 
 
-def test_the_local_gate_runs_the_dependency_scan_beside_the_build() -> None:
+def test_the_local_gate_audits_the_locked_graph_and_the_build_backend() -> None:
+    # Reads the shell text: it pins that both scans are wired into `cmd_ci` with their flags, not that the shell
+    # reaches them (a `return` ahead of the line passes); a planted vulnerable pin shows that they execute.
     dev = (ROOT / "dev").read_text(encoding="utf-8")
-    body = re.search(r"^cmd_ci\(\) \{\n(.*?)^\}$", dev, re.MULTILINE | re.DOTALL)
-    assert body is not None
-    checks = re.findall(r'^  run_check "([^"]+)" (\w+)$', body.group(1), re.MULTILINE)
+    gate = re.search(r"^cmd_ci\(\) \{\n(.*?)^\}$", dev, re.MULTILINE | re.DOTALL)
+    audit = re.search(r"^cmd_audit\(\) \{\n(.*?)^\}$", dev, re.MULTILINE | re.DOTALL)
+    assert gate is not None
+    assert audit is not None
+    checks = re.findall(r'^  run_check "([^"]+)" (\w+)$', gate.group(1), re.MULTILINE)
     assert ("audit", "cmd_audit") in checks, checks
+    exports = re.findall(r"^[ \t]*uv export\b.*\n.*$", audit.group(1), re.MULTILINE)
+    locked = (
+        "  uv export --locked --all-groups --no-emit-project --no-header --format requirements.txt --quiet"
+        ' -o "$locked_graph" ||\n    fail "uv export failed"'
+    )
+    assert exports == [locked], exports
+    scan_lines = re.findall(
+        r"^(?![ \t]*(?:#|step|ok|fail)\b)[^\n]*\bpip-audit\b[^\n]*\n[^\n]*", audit.group(1), re.MULTILINE
+    )
+    strict = '--strict --require-hashes --disable-pip --cache-dir "$audit_cache"'
+    scans = [
+        (f'  uv run --locked pip-audit {strict} -r "$locked_graph" ||', "locked graph"),
+        (f"  uv run --locked --no-sync pip-audit {strict} -r build-constraints.txt ||", "build backend"),
+    ]
+    assert [line.split("\n")[0] for line in scan_lines] == [scan for scan, _ in scans], scan_lines
+    for line, (_, scope) in zip(scan_lines, scans, strict=True):
+        handler = line.split("\n")[1]
+        assert re.fullmatch(rf'    fail "pip-audit failed over the {scope}: [^"]+"', handler), handler
+    cache = re.findall(
+        r"^[ \t]*(?:new_temp_dir[ \t]+audit_cache\b|(?:local[ \t]+)?audit_cache=).*$", audit.group(1), re.MULTILINE
+    )
+    assert cache == ["  new_temp_dir audit_cache"], cache
 
 
 def test_the_pull_request_gate_installs_its_tools_through_the_shared_action() -> None:
