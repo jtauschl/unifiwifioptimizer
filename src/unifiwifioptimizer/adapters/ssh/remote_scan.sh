@@ -45,7 +45,7 @@ trap 'on_signal 15' TERM
 # Only a `timeout` that takes `SECS PROG` counts: busybox before 1.30 wanted `-t SECS`, and with that
 # syntax `timeout 25 iw …` would run `25` as the program and every attempt would fail.
 if timeout 1 true >/dev/null 2>&1; then
-  WATCHDOG=timeout
+  WATCHDOG="timeout"
 else
   WATCHDOG=watcher
 fi

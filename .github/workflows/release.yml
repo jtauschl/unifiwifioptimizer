@@ -459,8 +459,9 @@ jobs:
             done
             gh release upload "$TAG" "${files[@]}"
           fi
-          python3 -I tools/release_guard.py release-state --repository "$GITHUB_REPOSITORY" --tag "$TAG" \
-            --hashes all-sha256.txt | grep -qx 'state=complete'
+          read_back=$(python3 -I tools/release_guard.py release-state --repository "$GITHUB_REPOSITORY" --tag "$TAG" \
+            --hashes all-sha256.txt)
+          grep -qx 'state=complete' <<<"$read_back"
           gh release edit "$TAG" --draft=false --verify-tag --title "$TAG" --notes-file notes/notes.md
       - name: The published release holds exactly this build
         run: |
