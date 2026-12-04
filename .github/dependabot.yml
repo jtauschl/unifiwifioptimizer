@@ -5,8 +5,9 @@
 # is usually gone before a pull request exists.
 #
 # Not covered here: build-constraints.txt (refreshed as a release-checklist step), tool versions
-# inlined in workflow run steps (semgrep, shfmt, actionlint, gitleaks), and the uv pin, which is
-# declared in `dev` (UV_VERSION) and repeated in the workflows' `env.UV_VERSION`.
+# inlined in workflow run steps and the toolchain action (semgrep, shellcheck, shfmt, actionlint,
+# gitleaks), and the uv pin, which is declared in `dev` (UV_VERSION) and repeated in the workflows'
+# `env.UV_VERSION`.
 
 version: 2
 updates:

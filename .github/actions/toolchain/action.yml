@@ -20,13 +20,15 @@ runs:
     - name: Install shellcheck, shfmt, actionlint, gitleaks
       shell: bash
       run: |
-        sudo apt-get update
-        sudo apt-get install -y shellcheck
         go install mvdan.cc/sh/v3/cmd/shfmt@v3.15.0
         go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
         echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
         curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+        curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz
         cd "$RUNNER_TEMP"
+        echo "28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754  shellcheck.tar.xz" | sha256sum -c -
+        tar -xJf shellcheck.tar.xz --strip-components=1 shellcheck-v0.12.0/shellcheck
+        sudo mv shellcheck /usr/local/bin/shellcheck
         echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
         tar -xzf gitleaks.tar.gz gitleaks
         sudo mv gitleaks /usr/local/bin/gitleaks

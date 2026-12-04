@@ -13,6 +13,9 @@ COMMAND=${1:-help}
 
 UV_VERSION=0.12.24
 SHFMT_VERSION=3.15.0
+SHELLCHECK_VERSION=0.12.0
+ACTIONLINT_VERSION=1.7.12
+GITLEAKS_VERSION=8.30.1
 # SSH_ASKPASS_REQUIRE needs OpenSSH 8.4.
 OPENSSH_MIN_MAJOR=8
 OPENSSH_MIN_MINOR=4
@@ -67,13 +70,35 @@ require_uv() {
   [ "$actual" = "$UV_VERSION" ] || fail "uv $UV_VERSION required (same pin as CI); found $actual"
 }
 
-require_shfmt() {
-  command -v shfmt &>/dev/null || fail "shfmt not installed (go install mvdan.cc/sh/v3/cmd/shfmt@v$SHFMT_VERSION)"
-  local actual
-  actual="$(shfmt --version)"
+# A gate tool at exactly its pinned version. The hosted toolchain installs the same versions, so a push the
+# local gate passes cannot fail there because another version of the tool has other rules.
+require_pinned() {
+  local tool=$1 pinned=$2 install=$3 reported
+  command -v "$tool" &>/dev/null || fail "$tool not installed ($install)"
+  case $tool in
+  shfmt) reported="$(shfmt --version)" ;;
+  shellcheck) reported="$(shellcheck --version | sed -n 's/^version: //p')" ;;
+  actionlint) reported="$(actionlint -version | sed -n 1p)" ;;
+  gitleaks) reported="$(gitleaks version)" ;;
+  esac || fail "$tool: could not read its version"
   # A go-installed binary reports its module version with a leading "v"; Homebrew's does not.
-  actual=${actual#v}
-  [ "$actual" = "$SHFMT_VERSION" ] || fail "shfmt $SHFMT_VERSION required; found $actual"
+  [ "${reported#v}" = "$pinned" ] || fail "$tool $pinned required; found ${reported:-no version line} (install: $install)"
+}
+
+require_shfmt() {
+  require_pinned shfmt "$SHFMT_VERSION" "go install mvdan.cc/sh/v3/cmd/shfmt@v$SHFMT_VERSION"
+}
+
+require_shellcheck() {
+  require_pinned shellcheck "$SHELLCHECK_VERSION" "https://github.com/koalaman/shellcheck/releases/tag/v$SHELLCHECK_VERSION"
+}
+
+require_actionlint() {
+  require_pinned actionlint "$ACTIONLINT_VERSION" "go install github.com/rhysd/actionlint/cmd/actionlint@v$ACTIONLINT_VERSION"
+}
+
+require_gitleaks() {
+  require_pinned gitleaks "$GITLEAKS_VERSION" "https://github.com/gitleaks/gitleaks/releases/tag/v$GITLEAKS_VERSION"
 }
 
 require_openssh() {
@@ -103,10 +128,10 @@ cmd_bootstrap() {
   step "bootstrap — verifying toolchain"
   require_uv
   require_openssh
-  command -v shellcheck &>/dev/null || fail "shellcheck not installed (brew install shellcheck)"
+  require_shellcheck
   require_shfmt
-  command -v actionlint &>/dev/null || fail "actionlint not installed (brew install actionlint)"
-  command -v gitleaks &>/dev/null || fail "gitleaks not installed (brew install gitleaks)"
+  require_actionlint
+  require_gitleaks
   command -v docker &>/dev/null || fail "docker not installed (the integration harness needs it)"
   step "bootstrap — uv sync (locked, all groups)"
   uv sync --locked --all-groups || fail "uv sync failed"
@@ -399,7 +424,7 @@ cmd_shellcheck() {
   collect_shell_scripts shell_scripts
 
   step "shellcheck — ${#shell_scripts[@]} shell script(s)"
-  command -v shellcheck &>/dev/null || fail "shellcheck not installed (brew install shellcheck)"
+  require_shellcheck
   shellcheck -x "${shell_scripts[@]}" || fail "shellcheck: violations found"
   ok "shellcheck — no violations"
 
@@ -434,14 +459,15 @@ cmd_shellcheck() {
 
 cmd_actionlint() {
   step "actionlint — GitHub Actions workflows"
-  command -v actionlint &>/dev/null || fail "actionlint not installed (brew install actionlint)"
+  require_actionlint
+  require_shellcheck
   actionlint || fail "actionlint: violations found"
   ok "actionlint — no violations"
 }
 
 cmd_gitleaks() {
   step "gitleaks — secret scan (full history)"
-  command -v gitleaks &>/dev/null || fail "gitleaks not installed (brew install gitleaks)"
+  require_gitleaks
   gitleaks git --log-opts="--all" --redact --exit-code 1 || fail "gitleaks: findings detected"
   ok "gitleaks — no findings"
 }
@@ -556,7 +582,7 @@ cmd_help() {
   echo "${BOLD}Usage:${RESET} ./dev <command>"
   echo ""
   echo "${BOLD}Setup:${RESET}"
-  printf "  %-20s %s\n" "bootstrap" "verify toolchain (uv $UV_VERSION, OpenSSH >= $OPENSSH_MIN_MAJOR.$OPENSSH_MIN_MINOR, shellcheck, shfmt $SHFMT_VERSION, actionlint, gitleaks, docker) and uv sync"
+  printf "  %-20s %s\n" "bootstrap" "verify toolchain (uv $UV_VERSION, OpenSSH >= $OPENSSH_MIN_MAJOR.$OPENSSH_MIN_MINOR, shellcheck $SHELLCHECK_VERSION, shfmt $SHFMT_VERSION, actionlint $ACTIONLINT_VERSION, gitleaks $GITLEAKS_VERSION, docker) and uv sync"
   echo ""
   echo "${BOLD}Python:${RESET}"
   printf "  %-20s %s\n" "lint" "ruff check + ruff format --check + mypy + bandit, bundled"
