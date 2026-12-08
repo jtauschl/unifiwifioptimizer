@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from unifiwifioptimizer.compliance.normalize import (
-    Unrecognised,
+    Unrecognized,
     bands_label,
     dtim_mode,
     minrate_mode,
@@ -25,7 +25,7 @@ from unifiwifioptimizer.domain.report import CheckResult, CheckStatus
 
 NOT_SENT = "the controller did not send this setting"
 MODE_DEVIATES = "the profile expects {want}; it applies only under {mode} (see the mode setting)"
-UNRECOGNISED = "the controller sent a value or combination this tool has no name for"
+UNRECOGNIZED = "the controller sent a value or combination this tool has no name for"
 SIX_GHZ_DETECT_ONLY = "6 GHz is detect-only"
 
 
@@ -34,7 +34,7 @@ class RuleGroup(StrEnum):
     ROAMING = "Roaming Assistance"
     CAPACITY = "Hi-Capacity Tuning"
     SECURITY = "Security"
-    BEHAVIOUR = "Behaviour Controls"
+    BEHAVIOR = "Behavior Controls"
 
 
 Evaluator = Callable[[Profile, WlanConfig], CheckResult | None]
@@ -61,10 +61,10 @@ def _compare(code: str, wlan: WlanConfig, expected: str, actual: str | None, mat
 
 
 def _compare_vocabulary(
-    code: str, wlan: WlanConfig, expected: str, have: StrEnum | Unrecognised | None, accepted: Iterable[StrEnum]
+    code: str, wlan: WlanConfig, expected: str, have: StrEnum | Unrecognized | None, accepted: Iterable[StrEnum]
 ) -> CheckResult:
-    if isinstance(have, Unrecognised):
-        return _result(code, wlan, CheckStatus.FAILED, expected, have.text, UNRECOGNISED)
+    if isinstance(have, Unrecognized):
+        return _result(code, wlan, CheckStatus.FAILED, expected, have.text, UNRECOGNIZED)
     return _compare(code, wlan, expected, None if have is None else have.value, have in tuple(accepted))
 
 
@@ -118,7 +118,7 @@ def _text_rule(
     actual: Callable[[WlanConfig], str | None],
     note: str,
 ) -> Rule:
-    """Values are shown capitalised, as the controller UI writes them (Off, Auto, Manual)."""
+    """Values are shown capitalized, as the controller UI writes them (Off, Auto, Manual)."""
 
     def show(value: str | None) -> str | None:
         return None if value is None else value.capitalize()
@@ -231,7 +231,7 @@ def _dtim_rule(code: str, label: str, band: Band) -> Rule:
             return _result(code, wlan, CheckStatus.NOT_EVALUABLE, str(want), shown, SIX_GHZ_DETECT_ONLY)
         return _compare(code, wlan, str(want), shown, have == want)
 
-    return Rule(code, label, RuleGroup.BEHAVIOUR, evaluate)
+    return Rule(code, label, RuleGroup.BEHAVIOR, evaluate)
 
 
 def _bands_rule() -> Rule:
@@ -270,13 +270,13 @@ def _mode_rule(
     label: str,
     group: RuleGroup,
     expected: Callable[[Profile], StrEnum],
-    actual: Callable[[WlanConfig], StrEnum | Unrecognised | None],
+    actual: Callable[[WlanConfig], StrEnum | Unrecognized | None],
 ) -> Rule:
     def evaluate(profile: Profile, wlan: WlanConfig) -> CheckResult | None:
         want = expected(profile)
         have = actual(wlan)
-        if isinstance(have, Unrecognised):
-            return _result(code, wlan, CheckStatus.FAILED, want.value.capitalize(), have.text, UNRECOGNISED)
+        if isinstance(have, Unrecognized):
+            return _result(code, wlan, CheckStatus.FAILED, want.value.capitalize(), have.text, UNRECOGNIZED)
         return _compare(
             code, wlan, want.value.capitalize(), None if have is None else have.value.capitalize(), have == want
         )
@@ -288,7 +288,7 @@ def _rekey_rule() -> Rule:
     return _int_rule(
         "group_rekey",
         "Group Rekey Interval",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda profile: profile.group_rekey_s,
         lambda wlan: wlan.group_rekey,
         applies=_has_group_rekey,
@@ -310,7 +310,7 @@ def _steers_between_bands(profile: Profile, wlan: WlanConfig) -> bool:
 
 def _uses_sae(profile: Profile, wlan: WlanConfig) -> bool:
     protocol = security_protocol(wlan)
-    return not isinstance(protocol, Unrecognised) and protocol is not None and protocol.uses_sae
+    return not isinstance(protocol, Unrecognized) and protocol is not None and protocol.uses_sae
 
 
 def _switch(value: bool | None) -> str | None:
@@ -439,14 +439,14 @@ RULES: tuple[Rule, ...] = (
     _bool_rule(
         "mlo",
         "MLO",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.mlo,
         lambda w: w.mlo_enabled,
     ),
     _bool_rule(
         "band_steering",
         "Band Steering",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.band_steering,
         lambda w: w.band_steering,
         applies=_steers_between_bands,
@@ -455,35 +455,35 @@ RULES: tuple[Rule, ...] = (
     _bool_rule(
         "bss_transition",
         "BSS Transition",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.bss_transition,
         lambda w: w.bss_transition,
     ),
     _bool_rule(
         "uapsd",
         "UAPSD",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.uapsd,
         lambda w: w.uapsd_enabled,
     ),
     _display_rule(
         "mac_filter",
         "MAC Address Filter",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _switch(w.mac_filter_enabled),
-        "adds little security and locks out clients that randomise their MAC address",
+        "adds little security and locks out clients that randomize their MAC address",
     ),
     _display_rule(
         "radius_mac_auth",
         "RADIUS MAC Authentication",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _switch(w.radius_mac_auth_enabled),
         "admits devices by MAC address through RADIUS; a deployment choice",
     ),
     _display_rule(
         "radius_mac_format",
         "MAC Address Format",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _words(MAC_FORMATS)(w.radius_macacl_format),
         "how the MAC address is sent to the RADIUS server; it must match the server's user list",
         _uses_radius,
@@ -491,12 +491,12 @@ RULES: tuple[Rule, ...] = (
     _display_rule(
         "radius_empty_password",
         "Allow Empty Password",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _switch(w.radius_macacl_empty_password),
         "lets a device join on its MAC address alone, with no password sent to the RADIUS server",
         _uses_radius,
     ),
-    _mode_rule("dtim_mode", "Auto 802.11 DTIM Period", RuleGroup.BEHAVIOUR, lambda p: p.dtim_mode, dtim_mode),
+    _mode_rule("dtim_mode", "Auto 802.11 DTIM Period", RuleGroup.BEHAVIOR, lambda p: p.dtim_mode, dtim_mode),
     _dtim_rule("dtim_24", "DTIM Period 2.4 GHz", Band.GHZ_2),
     _dtim_rule("dtim_5", "DTIM Period 5 GHz", Band.GHZ_5),
     _dtim_rule("dtim_6", "DTIM Period 6 GHz", Band.GHZ_6),
@@ -504,14 +504,14 @@ RULES: tuple[Rule, ...] = (
     _bool_rule(
         "ap_name_in_beacon",
         "Show Access Point Name in Beacon",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.ap_name_in_beacon,
         lambda w: w.advertise_device_name_in_beacon,
     ),
     _display_rule(
         "nas_identifier",
         "NAS ID",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _words(NAS_IDENTIFIERS)(w.nas_identifier_type),
         "the name this WLAN gives the RADIUS server to identify the access point",
         _uses_radius,
@@ -519,22 +519,22 @@ RULES: tuple[Rule, ...] = (
     _display_rule(
         "radius_das",
         "DAS/DAC (CoA)",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: _switch(w.radius_das_enabled),
-        "lets the RADIUS server disconnect or re-authorise a client during its session",
+        "lets the RADIUS server disconnect or re-authorize a client during its session",
         _uses_radius,
     ),
     _display_rule(
         "blackout_schedule",
         "WiFi Blackout Schedule",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda w: None if w.schedule_blocks is None else ("On" if w.schedule_blocks else "Off"),
         "switches the WLAN off at set times; devices on it lose their connection then",
     ),
     _bool_rule(
         "iot_dtim_lock",
         "DTIM Interval Lock",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.iot_dtim_lock,
         lambda w: w.iot_dtim_lock,
         "keeps the DTIM interval fixed for IoT devices that misbehave otherwise",
@@ -542,7 +542,7 @@ RULES: tuple[Rule, ...] = (
     _bool_rule(
         "iot_channel_lock",
         "Lock 2.4 GHz to Channel 6 (All APs)",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.iot_channel_lock,
         lambda w: w.iot_channel_lock,
         "pins every access point's 2.4 GHz radio to channel 6, for all WLANs on it",
@@ -550,7 +550,7 @@ RULES: tuple[Rule, ...] = (
     _bool_rule(
         "enhanced_iot",
         "Force WiFi 4 Mode",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.enhanced_iot,
         lambda w: w.enhanced_iot,
         "limits the WLAN to Wi-Fi 4 for IoT devices that fail on newer standards",
@@ -558,7 +558,7 @@ RULES: tuple[Rule, ...] = (
     _text_rule(
         "dns_assistance_mode",
         "DNS Assistance",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.dns_assistance_mode,
         lambda w: w.dns_assistance_mode,
         "resolves DNS locally and redirects slow or failed queries to other servers",
@@ -566,7 +566,7 @@ RULES: tuple[Rule, ...] = (
     _text_rule(
         "mdns_proxy_mode",
         "Multicast Filtering",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.mdns_proxy_mode,
         lambda w: w.mdns_proxy_mode,
         "service discovery: Auto stays in the VLAN, Custom crosses VLANs by rules",
@@ -574,7 +574,7 @@ RULES: tuple[Rule, ...] = (
     _text_rule(
         "multicast_suppressor_mode",
         "Multicast Suppression",
-        RuleGroup.BEHAVIOUR,
+        RuleGroup.BEHAVIOR,
         lambda p: p.multicast_suppressor_mode,
         lambda w: w.multicast_suppressor_mode,
         "Conservative prevents multicast storms, Aggressive blocks nearly all of it",

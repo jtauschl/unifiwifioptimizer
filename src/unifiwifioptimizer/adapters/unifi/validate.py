@@ -13,6 +13,7 @@ from typing import TypeVar
 
 from unifiwifioptimizer.domain.errors import SchemaError
 from unifiwifioptimizer.domain.models import FieldProblem
+from unifiwifioptimizer.domain.ranges import bounds, span
 
 T = TypeVar("T")
 
@@ -165,7 +166,7 @@ def require_int(value: Json, path: str, allowed: range | None = None, expected: 
         else:
             raise SchemaError(path, f"expected {expected}")
     if allowed is not None and value not in allowed:
-        raise SchemaError(path, f"outside {allowed.start}..{allowed.stop - 1}")
+        raise SchemaError(path, f"outside {span(allowed)}")
     return value
 
 
@@ -328,7 +329,7 @@ class Fields:
         if value is None or value == sentinel:
             return None
         if allowed is not None and value not in allowed:
-            self.problems.append(FieldProblem(self.path(key), f"outside {allowed.start}..{allowed.stop - 1}"))
+            self.problems.append(FieldProblem(self.path(key), f"outside {span(allowed)}"))
             return None
         return value
 
@@ -346,7 +347,7 @@ class Fields:
             self.problems.append(FieldProblem(self.path(key), "expected a finite number"))
             return None
         if not low <= value <= high:
-            self.problems.append(FieldProblem(self.path(key), f"outside {low}..{high}"))
+            self.problems.append(FieldProblem(self.path(key), f"outside {bounds(low, high)}"))
             return None
         return float(value)
 
@@ -375,7 +376,7 @@ class Fields:
             return None
 
 
-# Called by a parser for every record it modelled, so `--dump-api` can report the unread-key counts of
+# Called by a parser for every record it modeled, so `--dump-api` can report the unread-key counts of
 # exactly those records.
 Observer = Callable[[Fields], None]
 

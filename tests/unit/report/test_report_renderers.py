@@ -1,4 +1,4 @@
-"""The text and JSON renderers of the site report: golden files, sanitising per token, the pending note,
+"""The text and JSON renderers of the site report: golden files, sanitizing per token, the pending note,
 the footer, one JSON document for several sites, ASCII-only JSON, no secret in the output."""
 
 import json
@@ -15,6 +15,7 @@ from unifiwifioptimizer.domain.analysis import (
     ChannelPlanMethod,
     MaxReason,
     MaxSource,
+    MissDirection,
     PartialReason,
     ReadingSource,
     RoamingCap,
@@ -48,7 +49,7 @@ from unifiwifioptimizer.domain.scan import ScanFailure, ScanFailureKind, SiteSca
 from unifiwifioptimizer.domain.secrets import Secret
 from unifiwifioptimizer.report.json import SCHEMA_VERSION, plain, render_json
 from unifiwifioptimizer.report.safe_text import INVISIBLE_LEADERS, REPORT_MARKS, safe_line_start
-from unifiwifioptimizer.report.text import _fold, _min_rssi_value, render_overview, render_report
+from unifiwifioptimizer.report.text import Sentence, _fold, _min_rssi_value, render_overview, render_report
 from unifiwifioptimizer.report.ui_paths import HINTED, UI_PATHS, ui_hint
 from unifiwifioptimizer.rf.settings import RfSettings
 
@@ -86,7 +87,7 @@ def test_overview_lists_the_wlans_before_the_access_points_and_the_radio_rows_in
         line.split()[1] if line.split()[0] in "·✓✗-" else line.strip() for line in _section(text, "  5 GHz\n", "\n\n")
     ]
     assert rows[:4] == ["Channel", "Channel", "Transmit", "Minimum"]
-    assert "Neighbour AP:" not in text and "Recommendations:" not in text and "Environment" not in text
+    assert "Neighbor AP:" not in text and "Recommendations:" not in text and "Environment" not in text
 
 
 def test_overview_names_the_ui_path_only_where_the_setting_is_hard_to_find() -> None:
@@ -148,7 +149,7 @@ def test_overview_does_not_call_a_partial_result_clean() -> None:
     )
     assert report.partial
     text = render_overview(report, steps=PLAIN_STEPS)
-    assert "Partial result (band empty); the exit code says so." in text
+    assert "Partial result (band empty)." in text
     assert "Notes:" not in text
 
 
@@ -160,7 +161,7 @@ def test_overview_names_scan_failures_and_missing_configured_aps() -> None:
     )
     text = render_overview(replace(REPORT, scan=scan), steps=PLAIN_STEPS)
     assert "Scan failed on AP-2: 2 pass(es) (scan timed out)." in text
-    assert "Configured neighbour AP-missing is absent from the controller." in text
+    assert "Configured neighbor AP-missing is absent from the controller." in text
 
 
 def test_overview_keeps_5ghz_advice_actionable_after_a_24ghz_tx_change() -> None:
@@ -259,7 +260,7 @@ def test_overview_labels_the_candidate_plan_pins_auto_radios_and_defers_power_on
     assert _section(text, "  Channel plan\n", "\n\n") == [
         "    5 GHz (exact search): own AP overlaps 1 → 0, signal proxy 10 → 0",
         "    Apply the complete assignment for 5 GHz, then re-run before setting transmit power, Minimum RSSI or "
-        "Roaming Assistant there.",
+        "Handoff Suggestions (802.11v) there.",
     ]
     # AP-1 (5 GHz, Auto) must be pinned or the controller may move it again; AP-2 stays where it is.
     rows = _ap_rows(text, "AP-1", "5 GHz")
@@ -302,7 +303,7 @@ def test_overview_marks_severity_and_says_what_could_not_be_evaluated() -> None:
     text = render_overview(REPORT, width=None, steps=PLAIN_STEPS)
     assert "* 5 GHz coverage/roaming gaps: AP-1 / AP-2, AP-2 / AP-3, AP-3 / AP-4; verify with clients." in text
     assert "WLAN checks that could not be evaluated: Handoff Suggestions (802.11v)." in text
-    assert "Partial result (band empty); the exit code says so." in text
+    assert "Partial result (band empty)." in text
 
 
 def test_overview_shows_an_offline_access_point_as_offline() -> None:
@@ -334,7 +335,7 @@ def test_the_json_report_matches_the_golden_file_and_pins_the_schema_version() -
     assert site["aps"][0]["bands"][0]["outcome"] == "in_corridor" and site["scan"]["passes"] == 3
 
 
-def test_configured_upper_client_tx_is_labelled_per_ap_in_text_and_json() -> None:
+def test_configured_upper_client_tx_is_labeled_per_ap_in_text_and_json() -> None:
     inp = replace(golden_input(), rf=RfSettings(client_tx_dbm=18, client_tx_dbm_5g_upper=20))
     report = analyze_site(inp)
     encoded = json.loads(render_json([report]))["sites"][0]
@@ -351,19 +352,19 @@ def test_configured_upper_client_tx_is_labelled_per_ap_in_text_and_json() -> Non
 
 
 @pytest.mark.security("T12")
-def test_external_names_are_sanitised_per_token_not_truncated_as_a_line() -> None:
+def test_external_names_are_sanitized_per_token_not_truncated_as_a_line() -> None:
     inp = golden_input()
     hostile = "AP-" + RLO + "2\x1b[31m" + "x" * 40
     snap = inp.snapshot
     renamed = with_ap(snap, replace(ap_named(snap, "AP-2"), name=hostile))
-    neighbours = {k: frozenset(hostile if p == "AP-2" else p for p in v) for k, v in inp.neighbours.items()}
-    neighbours = {(hostile if k == "AP-2" else k): v for k, v in neighbours.items()}
-    report = analyze_site(replace(inp, snapshot=renamed, neighbours=neighbours))
+    neighbors = {k: frozenset(hostile if p == "AP-2" else p for p in v) for k, v in inp.neighbors.items()}
+    neighbors = {(hostile if k == "AP-2" else k): v for k, v in neighbors.items()}
+    report = analyze_site(replace(inp, snapshot=renamed, neighbors=neighbors))
     text = render_report(report, width=None, steps=PLAIN_STEPS)  # whole lines: this test reads a line's composition
     # The override becomes U+FFFD, the escape sequence is stripped, and the name is cut per token only.
     safe = "AP-" + chr(0xFFFD) + "2xxxx"
     assert RLO not in text and "\x1b" not in text and safe in text
-    # A composed line keeps its tail: the receiver-offset line of AP-1 ends with the sanitised peer in brackets.
+    # A composed line keeps its tail: the receiver-diff line of AP-1 ends with the sanitized peer in brackets.
     offset_lines = [line for line in text.splitlines() if "disagree by" in line]
     assert any(f"[{safe}" in line and line.endswith("]") for line in offset_lines)
     summary = render_overview(report, width=None, steps=PLAIN_STEPS)
@@ -409,7 +410,7 @@ def test_tx_pending_note_appears_when_incomplete_and_pending() -> None:
     text = render_report(REPORT, width=None, steps=PLAIN_STEPS)
     assert (
         "Handoff Suggestions (802.11v)" in text
-        and "threshold not derived: AP-3: no reading of neighbour AP-4 (not sighted)" in text
+        and "threshold not derived: AP-3: no reading of neighbor AP-4 (not sighted)" in text
         and "pending 5 GHz transmit-power change" in text
     )
 
@@ -462,7 +463,7 @@ def test_print_rec_tx_zero_sightings_no_flag_when_already_at_max() -> None:
     )
     assert rec.kind is RecommendationKind.HELD and rec.is_change is False
     text = render_report(REPORT, steps=PLAIN_STEPS)
-    assert f"- {'Transmit Power':<24} 23 dBm, no change: at the effective maximum, neighbour unsighted" in text
+    assert f"- {'Transmit Power':<24} 23 dBm, no change: at the effective maximum, neighbor unsighted" in text
     assert "no reading supports a hand-off" in text
 
 
@@ -483,7 +484,7 @@ def test_site_level_findings_offline_unparsable_and_failed_scans_carry_their_nam
             inp,
             snapshot=replace(offline, unparsable_devices=(ghost,)),
             scan=replace(inp.scan, scans=scans),
-            neighbours={**inp.neighbours, "AP-4": frozenset({"Ghost", "Phantom"})},
+            neighbors={**inp.neighbors, "AP-4": frozenset({"Ghost", "Phantom"})},
         )
     )
     text = render_report(report, steps=PLAIN_STEPS)
@@ -502,7 +503,7 @@ def test_the_roaming_cap_line_keeps_client_and_uplink_values_apart_and_the_ui_pa
         f"would give {floor.raw_cap_dbm} dBm at the client, below the floor {REPORT.rf.roam_floor_dbm} dBm; "
         f"clamped to the floor ({floor.uplink_dbm} dBm on the uplink)"
     ) in text
-    assert "        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field" in text
+    assert "        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field" in text
     assert "        → WLAN edit → Enabled toggle" in text
     # Confirmed and held recommendations and passed checks carry no path.
     lines = text.splitlines()
@@ -531,7 +532,7 @@ def test_long_lines_fold_at_the_width_with_a_hanging_indent_and_whole_lines_on_r
     assert max(len(line) for line in folded) <= 100 < max(len(line) for line in whole)
     assert len(folded) > len(whole)
     # A continuation sits past its item's mark, so the bullet column stays free for the next item.
-    cap = next(i for i, line in enumerate(folded) if line.startswith("        AP-") and "weakest neighbour" in line)
+    cap = next(i for i, line in enumerate(folded) if line.startswith("        AP-") and "weakest neighbor" in line)
     assert folded[cap].startswith("        AP-")
     assert folded[cap + 1].startswith("          ") and not folded[cap + 1].startswith("           ")
     finding = next(i for i, line in enumerate(folded) if line.startswith("  * the weakest reading"))
@@ -545,6 +546,62 @@ def test_long_lines_fold_at_the_width_with_a_hanging_indent_and_whole_lines_on_r
     assert (
         folded[rec + 1].lstrip().startswith(("the demonstrated", "demonstrated", "power is", "— headroom", "headroom"))
     )
+
+
+def test_a_sentence_continues_under_its_own_first_column_and_an_item_hangs_past_its_opener() -> None:
+    folded = render_report(REPORT, steps=PLAIN_STEPS).splitlines()
+    footer = next(i for i, line in enumerate(folded) if "pending setting change(s)" in line)
+    assert folded[footer + 1].startswith("  run the tool again") and not folded[footer + 1].startswith("   ")
+    row = next(i for i, line in enumerate(folded) if line.startswith("        AP-1: weakest neighbor"))
+    assert folded[row + 1].startswith("          ") and not folded[row + 1].startswith("           ")
+
+
+def test_an_item_with_a_multiword_name_hangs_past_its_opener_and_a_sentence_does_not() -> None:
+    words = " ".join(["weakest neighbor Kitchen AP at -72 dBm would give -77 dBm at the client"] * 3)
+    item = f"        Living Room AP: {words}"
+    sentence = Sentence(f"  {words}")
+    folded_item = _fold(item, 100).splitlines()
+    folded_sentence = _fold(sentence, 100).splitlines()
+    assert len(folded_item) > 1 and len(folded_sentence) > 1
+    assert folded_item[1].startswith("          ") and not folded_item[1].startswith("           ")
+    assert folded_sentence[1].startswith("  ") and not folded_sentence[1].startswith("   ")
+
+
+def test_the_channel_plan_instruction_continues_at_its_own_column_when_it_folds() -> None:
+    plan = _plan(
+        ChannelAssignment(ap="AP-1", current=44, proposed=100, width_mhz=80),
+        ChannelAssignment(ap="AP-2", current=60, proposed=60, width_mhz=80),
+    )
+    lines = render_overview(_with_plan(plan), width=60, steps=PLAIN_STEPS).splitlines()
+    start = next(n for n, line in enumerate(lines) if line.startswith("    Apply the complete assignment"))
+    block = lines[start : lines.index("", start)]
+    assert len(block) > 1
+    assert all(line.startswith("    ") and not line.startswith("     ") for line in block)
+
+
+def test_the_closing_lines_of_both_views_continue_at_their_own_column_when_they_fold() -> None:
+    plan = _plan(ChannelAssignment(ap="AP-1", current=44, proposed=100, width_mhz=80))
+    for text, opener in (
+        (render_overview(_with_plan(plan), width=30, steps=PLAIN_STEPS), "  Full evidence"),
+        (render_report(_with_plan(plan), width=30, steps=PLAIN_STEPS), "  Re-run after a channel"),
+    ):
+        lines = text.splitlines()
+        start = next(n for n, line in enumerate(lines) if line.startswith(opener))
+        block = lines[start : lines.index("", start)]
+        assert len(block) > 1, opener
+        assert all(line.startswith("  ") and not line.startswith("   ") for line in block), block
+
+
+def test_the_data_quality_line_counts_ap_scans_and_names_what_it_multiplies() -> None:
+    text = render_overview(REPORT, steps=PLAIN_STEPS)
+    assert "Scan: 12/12 AP scans successful (access points: 4, passes: 3)." in text
+
+
+def test_a_pair_with_one_cause_in_both_directions_says_it_once() -> None:
+    both = next(pair for group in REPORT.groups for pair in group.missing if pair.direction is MissDirection.BOTH)
+    assert both.reasons == ("not sighted",)
+    text = render_report(REPORT, steps=PLAIN_STEPS)
+    assert "no reading in either direction (not sighted)" in text
 
 
 def test_controller_field_problems_stay_one_per_line_after_folding() -> None:
@@ -569,8 +626,7 @@ def test_both_roaming_cap_kinds_render_as_plain_detail_lines() -> None:
     )  # fmt: skip
     text = render_report(replace(REPORT, roaming=(summary,)), width=None, steps=PLAIN_STEPS)
     assert (
-        "        AP-9: lowered to -80 dBm on the uplink; weakest neighbour AP-8 at -70 dBm is below the corridor"
-        in text
+        "        AP-9: lowered to -80 dBm on the uplink; weakest neighbor AP-8 at -70 dBm is below the corridor" in text
     )
     assert "        * AP-9" not in text
 
@@ -611,10 +667,10 @@ def test_a_hostile_name_in_a_list_cannot_open_a_folded_line_like_a_check() -> No
     snap = inp.snapshot
     hostile = "x ✗ Minimum RSSI"
     renamed = with_ap(snap, replace(ap_named(snap, "AP-2"), name=hostile))
-    neighbours = {k: frozenset(hostile if p == "AP-2" else p for p in v) for k, v in inp.neighbours.items()}
-    neighbours = {(hostile if k == "AP-2" else k): v for k, v in neighbours.items()}
+    neighbors = {k: frozenset(hostile if p == "AP-2" else p for p in v) for k, v in inp.neighbors.items()}
+    neighbors = {(hostile if k == "AP-2" else k): v for k, v in neighbors.items()}
     whole = render_report(
-        analyze_site(replace(inp, snapshot=renamed, neighbours=neighbours)), width=None, steps=PLAIN_STEPS
+        analyze_site(replace(inp, snapshot=renamed, neighbors=neighbors)), width=None, steps=PLAIN_STEPS
     )
     assert hostile in whole
     for width in (60, 80, 100):
@@ -635,7 +691,7 @@ def test_a_threshold_raised_to_the_controller_limit_says_what_was_derived() -> N
     )  # fmt: skip
     text = render_report(replace(REPORT, roaming=(summary,)), width=None, steps=PLAIN_STEPS)
     assert (
-        "        derived -83 dBm is outside the range the controller accepts (-80..-60 dBm); "
+        "        derived -83 dBm is outside the range the controller accepts (-80 to -60 dBm); "
         "the target stops at -80 dBm"
     ) in text
     plain = replace(summary, derived_dbm=None)
@@ -652,7 +708,7 @@ def test_a_min_rssi_moved_into_the_controller_range_names_the_derived_value() ->
     off = MinRssiState(enabled=False, dbm=None)
     assert _min_rssi_value(conditional, off) == (
         "disabled (if enabled: -67 dBm on the uplink); derived -63 dBm is outside the range the controller accepts "
-        "(-90..-67 dBm)"
+        "(-90 to -67 dBm)"
     )
     assert (
         _min_rssi_value(replace(conditional, derived_dbm=None), off) == "disabled (if enabled: -67 dBm on the uplink)"

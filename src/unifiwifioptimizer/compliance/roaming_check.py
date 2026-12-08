@@ -1,4 +1,4 @@
-"""Roaming Assistant ("Handoff Suggestions (802.11v)") compliance. The profile decides only whether the
+"""Handoff Suggestions (802.11v) ("Handoff Suggestions (802.11v)") compliance. The profile decides only whether the
 feature is expected on; the threshold comes from the site's RF analysis and is handed in by the caller
 (ALGORITHM.md §7). A WLAN without 5 GHz has no band to hand a client to, so the suggestions should be off
 whatever the profile says; a WLAN that only one access point broadcasts has no access point to hand a client to, so

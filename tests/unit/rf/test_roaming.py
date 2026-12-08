@@ -24,7 +24,7 @@ def tunables() -> st.SearchStrategy[RoamingTunables]:
     )
 
 
-# --- Roaming Assistant threshold derivation ------------------------------------------------------------
+# --- Handoff Suggestions (802.11v) threshold derivation ------------------------------------------------------------
 
 
 def test_calculate_roaming_recommendation_default() -> None:
@@ -33,7 +33,7 @@ def test_calculate_roaming_recommendation_default() -> None:
 
 
 def test_calculate_roaming_recommendation_margin_cap() -> None:
-    # Weakest neighbour -76 is below TX_LO -73: -76 - 5 = -81, clamped to the floor -78.
+    # Weakest neighbor -76 is below TX_LO -73: -76 - 5 = -81, clamped to the floor -78.
     result = recommend_roaming(RESIDENTIAL, -76, EQUAL_POWER, EQUAL_POWER, TEST_TUNABLES)
     assert result == RoamingRecommendation(-78, -78, RoamingCap.FLOOR, -81)
 
@@ -60,7 +60,7 @@ def test_margin_cap_above_the_floor_is_reported_as_margin() -> None:
     assert result == RoamingRecommendation(-79, -79, RoamingCap.MARGIN, -79)
 
 
-def test_a_neighbour_inside_the_corridor_does_not_cap() -> None:
+def test_a_neighbor_inside_the_corridor_does_not_cap() -> None:
     assert recommend_roaming(RESIDENTIAL, -73, EQUAL_POWER, EQUAL_POWER, TEST_TUNABLES).cap is RoamingCap.NONE
     assert recommend_roaming(RESIDENTIAL, -60, EQUAL_POWER, EQUAL_POWER, TEST_TUNABLES).cap is RoamingCap.NONE
 
@@ -102,9 +102,9 @@ def test_tunables_outside_their_ranges_are_rejected(kwargs: dict[str, int]) -> N
 
 
 def test_range_messages_name_the_inclusive_bounds() -> None:
-    with pytest.raises(ValueError, match=r"0\.\.30 dB"):
+    with pytest.raises(ValueError, match=r"0 to 30 dB"):
         RoamingTunables(offset_db=31)
-    with pytest.raises(ValueError, match=r"-95\.\.-50 dBm"):
+    with pytest.raises(ValueError, match=r"-95 to -50 dBm"):
         RoamingTunables(floor_dbm=-96)
 
 
@@ -127,7 +127,7 @@ def test_downlink_threshold_lies_within_floor_and_ceiling(
 
 
 @given(st.integers(-90, -50), st.integers(-100, -30), st.integers(0, 40), tunables())
-def test_threshold_is_monotone_in_the_weakest_neighbour(low: int, weakest: int, step: int, t: RoamingTunables) -> None:
+def test_threshold_is_monotone_in_the_weakest_neighbor(low: int, weakest: int, step: int, t: RoamingTunables) -> None:
     corridor = Corridor(low=low)
     lower = recommend_roaming(corridor, weakest, EQUAL_POWER, EQUAL_POWER, t).downlink_dbm
     higher = recommend_roaming(corridor, weakest + step, EQUAL_POWER, EQUAL_POWER, t).downlink_dbm

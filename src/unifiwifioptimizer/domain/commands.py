@@ -2,7 +2,7 @@
 
 Every printed command starts with the program name and repeats the options of the invocation that select the files it
 reads: `--config-file` (a global option, so it sits before the subcommand) on every command, `--known-hosts` on the
-command that takes it. The option texts arrive finished (quoted, sanitised and bounded by the CLI, which owns the
+command that takes it. The option texts arrive finished (quoted, sanitized and bounded by the CLI, which owns the
 quoting); this module owns where each option sits and nothing else.
 """
 

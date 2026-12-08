@@ -225,7 +225,7 @@ def test_api_key_accepts_the_whole_printable_ascii_range_up_to_512_characters() 
     assert Config.from_mapping(with_site({"ssh": {}, "neighbors": {"x": ["y" * 128]}})).sites["default"].scans is True
 
 
-def test_scans_means_at_least_one_neighbour_pair_and_only_then_is_ssh_required() -> None:
+def test_scans_means_at_least_one_neighbor_pair_and_only_then_is_ssh_required() -> None:
     template = Config.from_mapping(with_site({"neighbors": {"AP-1": [], "AP-2": []}})).sites["default"]
     assert template.scans is False and template.ssh is None
     assert Config.from_mapping(with_site({})).sites["default"].scans is False

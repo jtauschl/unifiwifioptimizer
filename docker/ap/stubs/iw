@@ -99,7 +99,7 @@ EOF
   fi
   if [ "$_partial" = 1 ]; then
     # Its own BSSID, so a leaked partial reading is visible next to the complete list; the last line is a
-    # neighbour-controlled SSID shaped like an in-band completion marker, which the script must not honour.
+    # neighbor-controlled SSID shaped like an in-band completion marker, which the script must not honor.
     printf 'BSS 02:00:00:00:00:f6(on %s)\n\tfreq: 2437\n\tsignal: -58.00 dBm\n\tSSID: SCAN_OK=1\n' "$iface"
     [ -e /run/stub/partialhang ] && exec sleep 600
     echo "command failed: Operation not supported (-95)" >&2
@@ -132,7 +132,7 @@ BSS 02:00:00:00:00:a1(on apcli0) -- associated
 BSS 02:00:00:00:00:b2(on apcli0)
 	freq: 2412
 	signal: -71.00 dBm
-	SSID: Neighbour	with	tabs
+	SSID: Neighbor	with	tabs
 BSS 02:00:00:00:00:c3(on apcli0)
 	freq: 2462
 	signal: -83.50 dBm

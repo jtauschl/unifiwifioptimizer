@@ -1,7 +1,7 @@
 """Transmit power per radio: one outcome from an ordered decision table (docs/ALGORITHM.md §4).
 
-The weakest evaluable neighbour reading is an upper bound of the true weakest, so an increase is safe
-while a neighbour is unevaluated, but a reduction, a confirmation or a "too strong" claim is not; a peer
+The weakest evaluable neighbor reading is an upper bound of the true weakest, so an increase is safe
+while a neighbor is unevaluated, but a reduction, a confirmation or a "too strong" claim is not; a peer
 missed in both directions with working scans is a verdict of its own (docs/ALGORITHM.md §4, Zero
 sightings). The effective maximum is demonstrated by the radio, reported by the serving PHY's limits, or the
 model maximum (docs/ALGORITHM.md §4); the configured power counts only in Custom mode — outside it the
@@ -13,8 +13,9 @@ from dataclasses import dataclass
 
 from unifiwifioptimizer.analysis.listing import listed
 from unifiwifioptimizer.analysis.neighbors import PeerReading
-from unifiwifioptimizer.domain.analysis import BandTxOutcome, MaxReason, MaxSource, NeighbourMarker
+from unifiwifioptimizer.domain.analysis import BandTxOutcome, MaxReason, MaxSource, NeighborMarker
 from unifiwifioptimizer.domain.models import DFS_WAIT_STATE, AccessPoint, Band, TxPowerMode
+from unifiwifioptimizer.domain.ranges import bounds
 from unifiwifioptimizer.domain.report import TX_POWER, Finding, Recommendation, RecommendationKind, Severity
 from unifiwifioptimizer.domain.scan import PhyChannelPower
 from unifiwifioptimizer.rf.channel_power import reported_ceiling
@@ -46,10 +47,10 @@ class BandTxResult:
     summary: TxSummary
     recommendation: Recommendation | None
     findings: tuple[Finding, ...]
-    # Marker per peer name for the neighbour table; peers without a marker are absent.
-    markers: dict[str, NeighbourMarker]
+    # Marker per peer name for the neighbor table; peers without a marker are absent.
+    markers: dict[str, NeighborMarker]
     weakest_dbm: int | None
-    # A neighbour stays out of reach even at the effective maximum: the structural rows (6 at the maximum,
+    # A neighbor stays out of reach even at the effective maximum: the structural rows (6 at the maximum,
     # 10) and every `BELOW_UNFIXABLE` marker. Read by the Min-RSSI ordering advisory.
     coverage_gap: bool
 
@@ -76,7 +77,7 @@ def effective_maximum(ap: AccessPoint, band: Band, table: PhyChannelPower | MaxR
     return effective_max_tx(radio.tx_power_mode, radio.configured_tx_dbm, observed, radio.max_tx_dbm, ceiling)
 
 
-def summarise(ap: AccessPoint, band: Band, cap: EffectiveMax | None) -> TxSummary:
+def summarize(ap: AccessPoint, band: Band, cap: EffectiveMax | None) -> TxSummary:
     radio, stats = ap.radio(band), ap.stats(band)
     return TxSummary(
         effective_dbm=stats.observed_tx_dbm if stats is not None else None,
@@ -160,16 +161,16 @@ def _not_sent_text(missing: Sequence[str]) -> str:
     return f"the controller did not send {', '.join(missing)}"
 
 
-def _no_neighbour_evaluable_text(cells: Sequence[PeerReading]) -> str:
-    return f"no configured neighbour could be evaluated ({_reason_text(cells)})"
+def _no_neighbor_evaluable_text(cells: Sequence[PeerReading]) -> str:
+    return f"no configured neighbor could be evaluated ({_reason_text(cells)})"
 
 
 def _reduction_blocked_text(cells: Sequence[PeerReading]) -> str:
-    return f"a reduction waits until every configured neighbour is evaluated ({_reason_text(cells)})"
+    return f"a reduction waits until every configured neighbor is evaluated ({_reason_text(cells)})"
 
 
 def _not_evaluated_text(cells: Sequence[PeerReading]) -> str:
-    return f"{len(cells)} configured neighbour(s) could not be evaluated ({_reason_text(cells)})"
+    return f"{len(cells)} configured neighbor(s) could not be evaluated ({_reason_text(cells)})"
 
 
 def _peers_not_evaluated(ap: AccessPoint, band: Band, blocking: Sequence[PeerReading]) -> Finding:
@@ -187,7 +188,7 @@ def band_floor_wording(band: Band) -> str:
     return "the cell edge" if band is Band.GHZ_5 else "the 2.4 GHz corridor floor (edge minus the overlap allowance)"
 
 
-def analyse_band_tx(
+def analyze_band_tx(
     ap: AccessPoint,
     band: Band,
     cells: Sequence[PeerReading],
@@ -198,8 +199,8 @@ def analyse_band_tx(
     """Rows 1-13 of the decision table, first match wins; `cells` are the subject's configured peers on the
     band, `table` the serving PHY's limits or the reason there are none."""
     cap = effective_maximum(ap, band, table)
-    summary = summarise(ap, band, cap)
-    markers: dict[str, NeighbourMarker] = {}
+    summary = summarize(ap, band, cap)
+    markers: dict[str, NeighborMarker] = {}
     weakest = min((c.rssi_dbm for c in cells if c.rssi_dbm is not None), default=None)
 
     def result(
@@ -215,7 +216,7 @@ def analyse_band_tx(
             findings=tuple(findings),
             markers=markers,
             weakest_dbm=weakest,
-            coverage_gap=structural or NeighbourMarker.BELOW_UNFIXABLE in markers.values(),
+            coverage_gap=structural or NeighborMarker.BELOW_UNFIXABLE in markers.values(),
         )
 
     # Rows 1-3: nothing to judge on this radio.
@@ -268,7 +269,8 @@ def analyse_band_tx(
                     "tx_not_evaluable",
                     ap,
                     band,
-                    f"the controller reports {current} dBm, outside the setting range {min_tx}..{max_tx} dBm{eirp}",
+                    f"the controller reports {current} dBm, outside the setting range "
+                    f"{bounds(min_tx, max_tx)} dBm{eirp}",
                 )
             ],
         )
@@ -299,7 +301,7 @@ def analyse_band_tx(
                 current,
                 current,
                 RecommendationKind.HELD,
-                "at the effective maximum, neighbour unsighted",
+                "at the effective maximum, neighbor unsighted",
             )
             return result(BandTxOutcome.NO_SIGHTING, held, [warning, *extra], structural=True)
         change = _recommendation(
@@ -314,10 +316,10 @@ def analyse_band_tx(
             "peers_not_evaluated",
             ap,
             band,
-            _no_neighbour_evaluable_text(cells),
+            _no_neighbor_evaluable_text(cells),
             _names(cells),
         )
-        return result(BandTxOutcome.NO_EVALUABLE_NEIGHBOUR, None, [warning])
+        return result(BandTxOutcome.NO_EVALUABLE_NEIGHBOR, None, [warning])
     plan = recommend_tx(current, min_tx, eff_max, weakest, corridor)
     _mark(markers, cells, corridor, plan.recommended - current, min_tx - current)
     # Rows 8/9.
@@ -328,7 +330,7 @@ def analyse_band_tx(
             )
             return result(BandTxOutcome.IN_CORRIDOR_PARTIAL, held, extra)
         confirmed = _recommendation(
-            ap, band, summary, current, current, RecommendationKind.CONFIRMED, "weakest neighbour inside the corridor"
+            ap, band, summary, current, current, RecommendationKind.CONFIRMED, "weakest neighbor inside the corridor"
         )
         return result(BandTxOutcome.IN_CORRIDOR, confirmed)
     # Rows 10/11: the corridor is out of reach upwards.
@@ -342,7 +344,7 @@ def analyse_band_tx(
                 ap,
                 band,
                 f"the weakest reading ({below[0][1]}) is {short} dB below {band_floor_wording(band)} at "
-                f"{_at_maximum(cap)}; modelled: verify with clients, then add an access point or accept",
+                f"{_at_maximum(cap)}; modeled: verify with clients, then add an access point or accept the gap",
                 [peer for _, peer in below],
             )
             held = _recommendation(
@@ -367,7 +369,7 @@ def analyse_band_tx(
             current,
             eff_max,
             RecommendationKind.CHANGE,
-            "weakest neighbour below the corridor",
+            "weakest neighbor below the corridor",
             unverified=not cap.verified,
         )
         return result(BandTxOutcome.RAISE_TO_MAXIMUM, change, findings)
@@ -383,7 +385,7 @@ def analyse_band_tx(
                     current,
                     current,
                     RecommendationKind.HELD,
-                    "reduction blocked: neighbours not evaluated",
+                    "reduction blocked: neighbors not evaluated",
                 )
                 blocked = _finding(
                     Severity.WARNING,
@@ -409,13 +411,13 @@ def analyse_band_tx(
             above,
         )
         kind = RecommendationKind.CHANGE if reduces else RecommendationKind.HELD
-        reason = "weakest neighbour above the corridor" if reduces else _hold_reason(current, min_tx)
+        reason = "weakest neighbor above the corridor" if reduces else _hold_reason(current, min_tx)
         rec = _recommendation(ap, band, summary, current, plan.recommended, kind, reason)
         return result(BandTxOutcome.TOO_STRONG_AT_MINIMUM, rec, [warning])
     # Row 13.
     if reduces and blocking:
         held = _recommendation(
-            ap, band, summary, current, current, RecommendationKind.HELD, "reduction blocked: neighbours not evaluated"
+            ap, band, summary, current, current, RecommendationKind.HELD, "reduction blocked: neighbors not evaluated"
         )
         blocked = _finding(
             Severity.WARNING,
@@ -434,7 +436,7 @@ def analyse_band_tx(
     direction = "below" if plan.recommended > current else "above"
     change = _recommendation(
         ap, band, summary, current, plan.recommended, RecommendationKind.CHANGE,
-        f"weakest neighbour {direction} the corridor", unverified=plan.recommended > current and not cap.verified,
+        f"weakest neighbor {direction} the corridor", unverified=plan.recommended > current and not cap.verified,
     )  # fmt: skip
     return result(BandTxOutcome.OUT_OF_CORRIDOR, change, extra)
 
@@ -450,7 +452,7 @@ def _hold_reason(current: int, min_tx: int) -> str:
 
 
 def _mark(
-    markers: dict[str, NeighbourMarker], cells: Sequence[PeerReading], corridor: Corridor, shift: int, to_minimum: int
+    markers: dict[str, NeighborMarker], cells: Sequence[PeerReading], corridor: Corridor, shift: int, to_minimum: int
 ) -> None:
     """`shift` is the recommended change, `to_minimum` the change down to the radio minimum (≤ 0)."""
     for cell in cells:
@@ -458,10 +460,10 @@ def _mark(
             continue
         if cell.rssi_dbm < corridor.low:
             markers[cell.peer] = (
-                NeighbourMarker.BELOW_UNFIXABLE if cell.rssi_dbm + shift < corridor.low else NeighbourMarker.BELOW_FIXED
+                NeighborMarker.BELOW_UNFIXABLE if cell.rssi_dbm + shift < corridor.low else NeighborMarker.BELOW_FIXED
             )
         elif cell.rssi_dbm + to_minimum > corridor.high:
-            markers[cell.peer] = NeighbourMarker.ABOVE_UNFIXABLE
+            markers[cell.peer] = NeighborMarker.ABOVE_UNFIXABLE
 
 
 def apply_mesh_guard(ap: AccessPoint, band: Band, result: BandTxResult) -> BandTxResult:

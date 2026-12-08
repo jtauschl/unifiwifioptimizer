@@ -130,7 +130,7 @@ def test_the_walkthrough_config_is_accepted_by_the_products_loader_and_describes
     site = config.sites["default"]
     golden = golden_input()
     assert site.ssh is not None and site.ssh.scan_interface_toggle is True
-    assert (golden.neighbours, golden.environment, golden.scan_passes) == (
+    assert (golden.neighbors, golden.environment, golden.scan_passes) == (
         site.neighbors,
         site.environment,
         site.scan_passes,

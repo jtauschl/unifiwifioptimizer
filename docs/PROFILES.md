@@ -160,7 +160,7 @@ checklist for 802.11r and the minimum rate, `IoT` its IoT checklist, `Hotspot` U
   Catalyst 9800 best practices (mandatory rates), Apple router settings, Ubiquiti help articles, including their
   advice to keep a default.
 - **practice** — habit without a published derivation: multicast filtering, the access point name in the beacon, the
-  mDNS proxy, multicast suppression, DTIM values, the IoT channel lock and the IoT roaming assistant (inferred from the BSS transition entry), multicast conversion for isolated guests. These are the tunables to
+  mDNS proxy, multicast suppression, DTIM values, the IoT channel lock and the IoT Handoff Suggestions (802.11v) (inferred from the BSS transition entry), multicast conversion for isolated guests. These are the tunables to
   adjust first when your environment disagrees.
 
 ## Advisories

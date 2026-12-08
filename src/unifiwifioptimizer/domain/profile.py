@@ -11,7 +11,7 @@ from unifiwifioptimizer.domain.models import Band
 
 class SecurityProtocol(StrEnum):
     """The controller UI's security-protocol names, derived from `security`, `wpa_mode`, `wpa3_support` and
-    `wpa3_transition` by the compliance normaliser."""
+    `wpa3_transition` by the compliance normalizer."""
 
     OPEN = "Open"
     OWE = "Enhanced Open (OWE)"

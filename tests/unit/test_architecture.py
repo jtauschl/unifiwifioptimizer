@@ -171,7 +171,7 @@ SPAWN_PRIVATE_MODULES = frozenset({"posix", "nt", "_posixsubprocess", "pty"})
 SHELL_INTERPRETERS = frozenset(
     {"sh", "ash", "bash", "dash", "zsh", "ksh", "mksh", "csh", "tcsh", "fish", "busybox", "env"}
 )
-# Outside the client, json may only serialise; every other reference into json or _json is a parser.
+# Outside the client, json may only serialize; every other reference into json or _json is a parser.
 JSON_WRITE_ALLOWED = frozenset({"json.dump", "json.dumps", "json.JSONEncoder", "json.JSONDecodeError"})
 # The explicit bypass constants plus every public ssl entry point known to produce an unverified
 # connection or context by default.

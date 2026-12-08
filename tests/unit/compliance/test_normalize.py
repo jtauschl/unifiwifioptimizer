@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from unifiwifioptimizer.compliance.normalize import (
-    Unrecognised,
+    Unrecognized,
     bands_label,
     dtim_mode,
     minrate_mode,
@@ -62,16 +62,16 @@ def test_state_open_wpa2_and_wpa2_enterprise() -> None:
     assert protocol("wpapsk", "wpa2", False, True) == "WPA2"
 
 
-def test_state_not_sent_is_none_and_sent_but_unknown_is_unrecognised_with_the_raw_pair() -> None:
+def test_state_not_sent_is_none_and_sent_but_unknown_is_unrecognized_with_the_raw_pair() -> None:
     assert protocol(None, "wpa2", True, True) is None
-    assert protocol("wpapsk", "wpa1", False, False) == Unrecognised("wpapsk/wpa1")
-    assert protocol("wpapsk", "auto", None, None) == Unrecognised("wpapsk/auto")
-    assert protocol("wpapsk", None, None, None) == Unrecognised("wpapsk/-")
-    assert protocol("wpaeap", "wpa1", False, False) == Unrecognised("wpaeap/wpa1")
-    assert protocol("wpaeap", None, False, False) == Unrecognised("wpaeap/-")
+    assert protocol("wpapsk", "wpa1", False, False) == Unrecognized("wpapsk/wpa1")
+    assert protocol("wpapsk", "auto", None, None) == Unrecognized("wpapsk/auto")
+    assert protocol("wpapsk", None, None, None) == Unrecognized("wpapsk/-")
+    assert protocol("wpaeap", "wpa1", False, False) == Unrecognized("wpaeap/wpa1")
+    assert protocol("wpaeap", None, False, False) == Unrecognized("wpaeap/-")
     # Non-PSK security values are never read as WPA2, whatever wpa_mode says.
-    assert protocol("wep", "wpa2", False, False) == Unrecognised("wep/wpa2")
-    assert protocol("osen", "wpa2", True, True) == Unrecognised("osen/wpa2")
+    assert protocol("wep", "wpa2", False, False) == Unrecognized("wep/wpa2")
+    assert protocol("osen", "wpa2", True, True) == Unrecognized("osen/wpa2")
 
 
 def test_sae_matches_wpa3_personal() -> None:
@@ -151,7 +151,7 @@ def test_security_protocol_is_total_and_never_guesses(
     if security is None:
         assert result is None
     else:
-        assert isinstance(result, SecurityProtocol | Unrecognised)
+        assert isinstance(result, SecurityProtocol | Unrecognized)
     if isinstance(result, SecurityProtocol):
         if wpa3 is not True:
             assert not result.uses_wpa3
@@ -166,7 +166,7 @@ def test_security_protocol_is_total_and_never_guesses(
         ("optional", PmfMode.OPTIONAL),
         ("disabled", PmfMode.DISABLED),
         (None, None),
-        ("Required", Unrecognised("Required")),
+        ("Required", Unrecognized("Required")),
     ],
 )
 def test_pmf_mode_maps_only_the_controller_tokens(raw: str | None, expected: object) -> None:
@@ -177,11 +177,11 @@ def test_minrate_and_dtim_modes_keep_not_sent_and_unknown_apart() -> None:
     assert minrate_mode(wlan(minrate_setting_preference="auto")) is MinRateMode.AUTO
     assert minrate_mode(wlan(minrate_setting_preference="manual")) is MinRateMode.MANUAL
     assert minrate_mode(wlan(minrate_setting_preference=None)) is None
-    assert minrate_mode(wlan(minrate_setting_preference="Manual")) == Unrecognised("Manual")
+    assert minrate_mode(wlan(minrate_setting_preference="Manual")) == Unrecognized("Manual")
     assert dtim_mode(wlan(dtim_mode="default")) is DtimMode.DEFAULT
     assert dtim_mode(wlan(dtim_mode="custom")) is DtimMode.CUSTOM
     assert dtim_mode(wlan(dtim_mode=None)) is None
-    assert dtim_mode(wlan(dtim_mode="auto")) == Unrecognised("auto")
+    assert dtim_mode(wlan(dtim_mode="auto")) == Unrecognized("auto")
 
 
 def test_labels() -> None:

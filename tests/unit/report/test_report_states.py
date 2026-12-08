@@ -66,8 +66,8 @@ def with_changed_radio(inp: SiteAnalysisInput, ap: str, band: Band, **overrides:
     return replace(inp, snapshot=with_ap(inp.snapshot, changed))
 
 
-def without_neighbour_pairs(inp: SiteAnalysisInput) -> SiteAnalysisInput:
-    return replace(inp, scan=NoScanConfigured(), neighbours={})
+def without_neighbor_pairs(inp: SiteAnalysisInput) -> SiteAnalysisInput:
+    return replace(inp, scan=NoScanConfigured(), neighbors={})
 
 
 def in_dfs_check(inp: SiteAnalysisInput) -> SiteAnalysisInput:
@@ -76,7 +76,7 @@ def in_dfs_check(inp: SiteAnalysisInput) -> SiteAnalysisInput:
 
 
 def outside_the_pairs(inp: SiteAnalysisInput) -> SiteAnalysisInput:
-    return replace(inp, neighbours={"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-3"})})
+    return replace(inp, neighbors={"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-3"})})
 
 
 def peer_without_the_band(inp: SiteAnalysisInput) -> SiteAnalysisInput:
@@ -84,7 +84,7 @@ def peer_without_the_band(inp: SiteAnalysisInput) -> SiteAnalysisInput:
         ap_named(inp.snapshot, "AP-4"),
         radios=tuple(r for r in ap_named(inp.snapshot, "AP-4").radios if r.band is Band.GHZ_5),
     )
-    return replace(inp, snapshot=with_ap(inp.snapshot, five_only), neighbours={"AP-3": frozenset({"AP-4"})})
+    return replace(inp, snapshot=with_ap(inp.snapshot, five_only), neighbors={"AP-3": frozenset({"AP-4"})})
 
 
 def without_effective_power(inp: SiteAnalysisInput, ap: str = "AP-3") -> SiteAnalysisInput:
@@ -103,28 +103,28 @@ CASES: list[tuple[str, Callable[[SiteAnalysisInput], SiteAnalysisInput], str, Ba
         "disabled; no scan ran",
     ),
     (
-        "no neighbour pairs",
-        without_neighbour_pairs,
+        "no neighbor pairs",
+        without_neighbor_pairs,
         "AP-1",
         Band.GHZ_2,
-        "Auto (effective 17 dBm, EIRP 20 dBm); no configured neighbour on this band",
-        "disabled; no configured neighbour on this band",
+        "Auto (effective 17 dBm, EIRP 20 dBm); no configured neighbor on this band",
+        "disabled; no configured neighbor on this band",
     ),
     (
         "access point outside the pairs",
         outside_the_pairs,
         "AP-4",
         Band.GHZ_2,
-        "Custom, 10 dBm (effective 10 dBm, EIRP 14 dBm); no configured neighbour on this band",
-        "disabled; no configured neighbour on this band",
+        "Custom, 10 dBm (effective 10 dBm, EIRP 14 dBm); no configured neighbor on this band",
+        "disabled; no configured neighbor on this band",
     ),
     (
         "peer without a radio on the band",
         peer_without_the_band,
         "AP-3",
         Band.GHZ_2,
-        "Custom, 11 dBm (effective 11 dBm, EIRP 14 dBm); no configured neighbour on this band",
-        "disabled; no configured neighbour on this band",
+        "Custom, 11 dBm (effective 11 dBm, EIRP 14 dBm); no configured neighbor on this band",
+        "disabled; no configured neighbor on this band",
     ),
     (
         "radio in its DFS availability check",
@@ -144,7 +144,7 @@ CASES: list[tuple[str, Callable[[SiteAnalysisInput], SiteAnalysisInput], str, Ba
         "disabled (if enabled: -75 dBm on the uplink)",
     ),
     (
-        "no effective power, neighbours present",
+        "no effective power, neighbors present",
         without_effective_power,
         "AP-3",
         Band.GHZ_2,
@@ -153,20 +153,20 @@ CASES: list[tuple[str, Callable[[SiteAnalysisInput], SiteAnalysisInput], str, Ba
         "disabled; the controller reports no effective power",
     ),
     (
-        "no effective power, outside the pairs: the missing neighbour is named first",
+        "no effective power, outside the pairs: the missing neighbor is named first",
         lambda inp: without_effective_power(outside_the_pairs(inp), "AP-4"),
         "AP-4",
         Band.GHZ_2,
         "Custom, 10 dBm (effective unavailable); "
         "the controller's power values are missing or outside the radio's range",
-        "disabled; no configured neighbour on this band",
+        "disabled; no configured neighbor on this band",
     ),
     (
-        "no neighbour could be evaluated (row 7)",
+        "no neighbor could be evaluated (row 7)",
         with_two_failed_scans,
         "AP-1",
         Band.GHZ_2,
-        "Auto (effective 17 dBm, EIRP 20 dBm); no configured neighbour could be evaluated",
+        "Auto (effective 17 dBm, EIRP 20 dBm); no configured neighbor could be evaluated",
         "disabled (if enabled: -81 dBm on the uplink)",
     ),
 ]
@@ -201,11 +201,11 @@ def test_an_offline_access_point_carries_no_bands() -> None:
     assert next(ap for ap in report.aps if ap.name == "AP-2").bands == ()
 
 
-def test_a_site_without_neighbour_pairs_says_that_no_scan_ran_and_never_a_clean_verdict() -> None:
-    inp = replace(without_neighbour_pairs(golden_input()), wlan_profiles={})
+def test_a_site_without_neighbor_pairs_says_that_no_scan_ran_and_never_a_clean_verdict() -> None:
+    inp = replace(without_neighbor_pairs(golden_input()), wlan_profiles={})
     assert analyze_site(inp).scan.state is ScanState.NOT_CONFIGURED
     text = "\n".join(overview_lines(inp))
-    assert "    No scan ran: RF recommendations need neighbour pairs (docs/WALKTHROUGH.md section 3)." in text
+    assert "    No scan ran: RF recommendations need neighbor pairs (docs/WALKTHROUGH.md section 3)." in text
     assert "0/0" not in text and "AP beacon readings" not in text
     assert "  No changes recommended in the available data; see Data quality." in text
     assert "Scan passes:                       no scan configured" in render_report(
@@ -217,7 +217,7 @@ def test_a_scanning_site_that_scanned_nobody_names_why_instead_of_a_pass_ratio()
     inp = golden_input()
     ghosts = replace(
         inp,
-        neighbours={"Ghost-1": frozenset({"Ghost-2"})},
+        neighbors={"Ghost-1": frozenset({"Ghost-2"})},
         scan=SiteScan(site_id="default", scans=(), unknown_names=("Ghost-1", "Ghost-2")),
     )
     text = "\n".join(overview_lines(ghosts))
@@ -241,10 +241,10 @@ def test_a_confirmed_minimum_rssi_below_a_pending_power_change_is_marked_provisi
     )
 
 
-def test_an_empty_band_scan_names_what_it_removes_and_the_neighbour_whose_verdict_leans_on_an_estimate() -> None:
+def test_an_empty_band_scan_names_what_it_removes_and_the_neighbor_whose_verdict_leans_on_an_estimate() -> None:
     lines = overview_lines(golden_input())
     assert (
-        "    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbours and its channel "
+        "    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbors and its channel "
         "evidence are missing; restart the radio or the access point to restore it [AP-3]"
     ) in lines
     # AP-4's own power change stands on AP-3's measurement and carries no wait line.
@@ -288,11 +288,11 @@ def test_the_ap_setup_view_states_the_same_missing_preconditions_as_the_overview
     assert f"Transmit Power           18 dBm effective, configured 24 dBm (regulatory cap); {dfs}" in rows
     assert "Minimum RSSI             disabled; radio in its DFS channel availability check" in rows
     silent = with_changed_radio(
-        without_neighbour_pairs(golden_input()), "AP-2", Band.GHZ_2, min_rssi_enabled=True, min_rssi_dbm=None
+        without_neighbor_pairs(golden_input()), "AP-2", Band.GHZ_2, min_rssi_enabled=True, min_rssi_dbm=None
     )
     rows = setup_rows(silent)
-    assert "Transmit Power           6 dBm effective; no configured neighbour on this band" in rows
-    assert "Minimum RSSI             enabled, value not sent; no configured neighbour on this band" in rows
+    assert "Transmit Power           6 dBm effective; no configured neighbor on this band" in rows
+    assert "Minimum RSSI             enabled, value not sent; no configured neighbor on this band" in rows
 
 
 def test_a_scanning_site_that_scanned_nobody_never_ends_in_a_clean_verdict() -> None:
@@ -308,14 +308,14 @@ def test_only_the_configured_access_points_count_as_offline_when_nobody_was_scan
     inp = replace(
         offline(golden_input(), "AP-1", "AP-2", "AP-3", "AP-4"),
         wlan_profiles={},
-        neighbours={"AP-3": frozenset({"AP-4"})},
+        neighbors={"AP-3": frozenset({"AP-4"})},
         scan=nobody,
     )
     assert "    No access point was scanned (2 offline)." in overview_lines(inp)
 
 
 def test_a_band_row_without_a_recommendation_alone_qualifies_the_verdict() -> None:
-    inp = replace(without_neighbour_pairs(golden_input()), wlan_profiles={})
+    inp = replace(without_neighbor_pairs(golden_input()), wlan_profiles={})
     report = analyze_site(inp)
     scanned = replace(report, scan=replace(report.scan, state=ScanState.SCANNED, scanned=("AP-1",)))
     text = render_overview(scanned, width=None, steps=PLAIN_STEPS).splitlines()
@@ -326,14 +326,14 @@ def test_the_verdict_is_qualified_under_no_scan_and_in_the_details_footer_too() 
     skipped = replace(golden_input(skip_scan=True), wlan_profiles={})
     assert footer(overview_lines(skipped)) == "  No changes recommended in the available data; see Data quality."
     details = render_report(
-        analyze_site(replace(without_neighbour_pairs(golden_input()), wlan_profiles={})), width=None, steps=PLAIN_STEPS
+        analyze_site(replace(without_neighbor_pairs(golden_input()), wlan_profiles={})), width=None, steps=PLAIN_STEPS
     )
     assert "  No changes recommended in the available data.\n" in details
 
 
 def test_a_site_without_pairs_says_in_its_notes_that_no_pair_is_configured() -> None:
-    lines = overview_lines(replace(without_neighbour_pairs(golden_input()), wlan_profiles={}))
-    assert "    · Neighbour RF was not evaluated: no neighbour pair is configured." in lines
+    lines = overview_lines(replace(without_neighbor_pairs(golden_input()), wlan_profiles={}))
+    assert "    · Neighbor RF was not evaluated: no neighbor pair is configured." in lines
 
 
 def test_a_target_without_a_known_antenna_gain_shows_no_eirp_for_the_target() -> None:
@@ -349,7 +349,7 @@ def test_a_target_without_a_known_antenna_gain_shows_no_eirp_for_the_target() ->
         (BandScanStatus.NO_RADIO, "the access point found no scan interface for this band"),
     ],
 )
-def test_a_failed_band_scan_names_what_it_removes_and_the_neighbours_like_an_empty_one(
+def test_a_failed_band_scan_names_what_it_removes_and_the_neighbors_like_an_empty_one(
     status: BandScanStatus, cause: str
 ) -> None:
     inp = golden_input()
@@ -358,7 +358,7 @@ def test_a_failed_band_scan_names_what_it_removes_and_the_neighbours_like_an_emp
     scans = tuple(replace(s, passes=broken) if s.ap_name == "AP-1" else s for s in inp.scan.scans)
     lines = overview_lines(replace(inp, scan=replace(inp.scan, scans=scans)))
     assert (
-        f"    * AP-1 2.4 GHz: {cause}, so its readings of its neighbours and its channel evidence are missing [AP-2]"
+        f"    * AP-1 2.4 GHz: {cause}, so its readings of its neighbors and its channel evidence are missing [AP-2]"
     ) in lines
 
 
@@ -371,4 +371,4 @@ def test_a_check_incomplete_for_another_cause_does_not_swallow_the_targets_reaso
     overview = "\n".join(overview_lines(older))
     assert "older API without roaming_assistant_na_*" in overview and "more: --details" not in overview
     details = render_report(analyze_site(older), width=None, steps=PLAIN_STEPS)
-    assert "AP-3: no reading of neighbour AP-4 (not sighted)" in details
+    assert "AP-3: no reading of neighbor AP-4 (not sighted)" in details

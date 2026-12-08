@@ -21,7 +21,7 @@ BSS 02:00:00:00:00:a1(on apcli0) -- associated
 BSS 02:00:00:00:00:B2(on apcli0)
 \tfreq: 2412.0
 \tsignal: -71.50 dBm
-\tSSID: Neighbour
+\tSSID: Neighbor
 BSS 02:00:00:00:00:a1(on apcli0)
 \tsignal: -55.00 dBm
 \tSSID: Home
@@ -46,7 +46,7 @@ def test_sample_output_parses_both_bands_and_the_meta_block() -> None:
     assert two.status is BandScanStatus.OK and two.interface == "apcli0"
     assert [(r.bssid, r.rssi_dbm, r.frequency_mhz, r.ssid) for r in two.readings] == [
         ("02:00:00:00:00:a1", -55, None, "Home"),
-        ("02:00:00:00:00:b2", -72, 2412, "Neighbour"),
+        ("02:00:00:00:00:b2", -72, 2412, "Neighbor"),
     ]
     assert five.readings[0].frequency_mhz == 5500 and five.readings[0].ssid is None
     assert (
@@ -80,7 +80,7 @@ CURRENT_FREQ_MHZ=5260
         b"STATUS=ok\nPHY_INDEX=2\nCURRENT_FREQ_MHZ=5260\n\t* 5260 MHz [52] (23.0 dBm)\nINJECTED\n",
     ],
 )
-def test_inconsistent_power_section_is_unknown_without_invalidating_neighbour_scan(body: bytes) -> None:
+def test_inconsistent_power_section_is_unknown_without_invalidating_neighbor_scan(body: bytes) -> None:
     parsed = parse_scan_output(SAMPLE + b"===POWER5G===\n" + body)
     assert parsed.power_5g is None and parsed.band(Band.GHZ_5) is not None
 

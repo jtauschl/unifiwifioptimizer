@@ -1,8 +1,8 @@
 """Cell edge and TX corridor derivation (docs/ALGORITHM.md §5).
 
-The corridor is the RSSI band a neighbouring AP should measure from this AP. On 5 GHz it starts at the
+The corridor is the RSSI band a neighboring AP should measure from this AP. On 5 GHz it starts at the
 cell edge itself: the secondary-coverage rule (every point served by two APs at or above the edge)
-has its worst point for the second-strongest signal at an AP's own location, so the neighbour must
+has its worst point for the second-strongest signal at an AP's own location, so the neighbor must
 hear this AP at the edge there. On 2.4 GHz it starts lower by the extra path loss from 60 % of the AP
 distance to the full distance (20 %-overlap rule with the ITU-R P.1238 log-distance model), because
 three channels make full overlap harmful.
@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass
 
 from unifiwifioptimizer.domain.models import Band
+from unifiwifioptimizer.domain.ranges import span
 from unifiwifioptimizer.rf.constants import (
     CORRIDOR_WIDTH_DB,
     DEFAULT_NOISE_FLOOR_DBM,
@@ -20,7 +21,6 @@ from unifiwifioptimizer.rf.constants import (
     OVERLAP_DISTANCE_PERCENT,
     PATH_LOSS_PRESETS,
     SNR_RANGE,
-    span,
 )
 
 
@@ -76,7 +76,7 @@ class PathLossModel:
 
 @dataclass(frozen=True, slots=True)
 class Corridor:
-    """Inclusive RSSI band [low, high] in dBm that a neighbour should measure from this AP."""
+    """Inclusive RSSI band [low, high] in dBm that a neighbor should measure from this AP."""
 
     low: int
 

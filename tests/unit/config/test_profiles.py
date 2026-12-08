@@ -141,7 +141,7 @@ P = "profiles.yaml.profiles."
 INVALID: list[tuple[Document, str, str]] = [
     (mutate("profiles.Standard.fast_roaming", "yes"), P + "Standard.fast_roaming", "true or false"),
     (mutate("profiles.Standard.fast_roaming", None, delete=True), P + "Standard.fast_roaming", "missing"),
-    (mutate("profiles.Standard.colour", "blue"), P + "Standard.colour", "unknown profile key"),
+    (mutate("profiles.Standard.color", "blue"), P + "Standard.color", "unknown profile key"),
     (mutate("profiles.Standard.group_rekey", 0), P + "Standard.group_rekey", "renamed to group_rekey_s"),
     (mutate("profiles.Standard.pmf", "Optional"), P + "Standard.pmf", "list of accepted values"),
     (mutate("profiles.Standard.wifi_bands", ["2g", "7g"]), P + "Standard.wifi_bands", "band"),
@@ -168,8 +168,8 @@ INVALID: list[tuple[Document, str, str]] = [
     (mutate("profiles.Standard.sae_sync_time", -1), P + "Standard.sae_sync_time", "integer"),
     (mutate("profiles.Standard.mdns_proxy_mode", "on"), P + "Standard.mdns_proxy_mode", "mode"),
     (
-        mutate("profiles.IoT.evidence.colour", {"tier": "practice", "source": "x"}),
-        P + "IoT.evidence.colour",
+        mutate("profiles.IoT.evidence.color", {"tier": "practice", "source": "x"}),
+        P + "IoT.evidence.color",
         "not a profile key",
     ),
     (mutate("profiles.IoT.evidence.pmf", {"tier": "gospel", "source": "x"}), P + "IoT.evidence.pmf.tier", "tier"),
@@ -177,13 +177,13 @@ INVALID: list[tuple[Document, str, str]] = [
     (mutate("profiles", None, delete=True), "profiles.yaml.profiles", "missing"),
     (mutate("extra", 1), "profiles.yaml.extra", "unknown top-level key"),
     (
-        mutate("evidence.colour", {"tier": "practice", "source": "x"}),
-        "profiles.yaml.evidence.colour",
+        mutate("evidence.color", {"tier": "practice", "source": "x"}),
+        "profiles.yaml.evidence.color",
         "not a profile key",
     ),
     (mutate("evidence.pmf", {"tier": "gospel", "source": "x"}), "profiles.yaml.evidence.pmf.tier", "tier"),
     (mutate("evidence.pmf", {"tier": "standard"}), "profiles.yaml.evidence.pmf", "exactly tier and source"),
-    (mutate("evidence.pmf", {"tier": "standard", "source": ""}), "profiles.yaml.evidence.pmf.source", "1..512"),
+    (mutate("evidence.pmf", {"tier": "standard", "source": ""}), "profiles.yaml.evidence.pmf.source", "1 to 512"),
     (mutate("evidence.pmf", None, delete=True), "profiles.yaml.evidence.pmf", "every profile key needs"),
 ]
 
@@ -349,7 +349,7 @@ def test_an_explicit_override_must_exist_and_be_a_regular_file_of_bounded_size(t
 
 def test_an_override_with_an_invalid_profile_names_the_file_and_key(tmp_path: Path) -> None:
     path = tmp_path / "profiles.yaml"
-    path.write_text(OVERRIDE.replace("    pmf: [Required]\n", "    pmf: [Required]\n    colour: blue\n", 1))
+    path.write_text(OVERRIDE.replace("    pmf: [Required]\n", "    pmf: [Required]\n    color: blue\n", 1))
     with pytest.raises(ConfigError) as exc:
         load_profiles(path, at(tmp_path / "config.yaml"))
-    assert exc.value.path == f"{path}.profiles.Standard.colour"
+    assert exc.value.path == f"{path}.profiles.Standard.color"

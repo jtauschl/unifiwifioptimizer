@@ -14,7 +14,7 @@ FILE_NAME = "config.yaml"
 @dataclass(frozen=True, slots=True)
 class ConfigLocation:
     path: Path
-    # The pre-rewrite install put the file under the data directory; it is still honoured, with a notice.
+    # The pre-rewrite install put the file under the data directory; it is still honored, with a notice.
     legacy: bool
 
 

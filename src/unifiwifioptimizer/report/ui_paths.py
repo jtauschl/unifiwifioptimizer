@@ -31,7 +31,7 @@ UI_PATHS: Mapping[str, str] = {
     "wpa3_enhanced_192": f"{WLAN_EDIT} → Security Protocol → WPA3 Enterprise → Enhanced 192-bit",
     "mlo": (
         f"{ADVANCED} → Behavior Controls → MLO (note: toggling MLO also silently sets PMF Required, drops WPA2 "
-        "fallback, and disables Fast Roaming -- verify those three afterward)"
+        "fallback, and disables Fast Roaming — verify those three afterward)"
     ),
     "band_steering": f"{ADVANCED} → Behavior Controls → Band Steering",
     "bss_transition": f"{ADVANCED} → Behavior Controls → BSS Transition",
@@ -56,7 +56,7 @@ UI_PATHS: Mapping[str, str] = {
     "dns_assistance_mode": f"{ADVANCED} → Behavior Controls → DNS Assistance",
     "mdns_proxy_mode": f"{ADVANCED} → Hi-Capacity Tuning → Multicast Filtering (Off, Auto, Custom)",
     "multicast_suppressor_mode": f"{ADVANCED} → Hi-Capacity Tuning → Multicast Suppression",
-    "tx_power": "AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field",
+    "tx_power": "AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field",
     "min_rssi": "AP settings → Radios → Minimum RSSI checkbox (2.4/5 GHz)",
 }
 

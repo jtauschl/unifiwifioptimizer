@@ -140,7 +140,7 @@ class FixedClock:
         return datetime(2026, 10, 12, 21, 0, tzinfo=UTC)
 
 
-NEIGHBOURS = {"AP-1": ["AP-2"], "AP-2": ["AP-3"], "AP-3": ["AP-4"]}
+NEIGHBORS = {"AP-1": ["AP-2"], "AP-2": ["AP-3"], "AP-3": ["AP-4"]}
 
 
 def loaded(sites: dict[str, dict[str, Any]] | None = None, env_password: str | None = None) -> LoadedConfig:
@@ -153,7 +153,7 @@ def loaded(sites: dict[str, dict[str, Any]] | None = None, env_password: str | N
 
 
 def scanning_site(**overrides: Any) -> dict[str, Any]:
-    return {"ssh": {}, "neighbors": NEIGHBOURS, "scan_passes": 1, "wlans": {"SSID-1": "Standard"}, **overrides}
+    return {"ssh": {}, "neighbors": NEIGHBORS, "scan_passes": 1, "wlans": {"SSID-1": "Standard"}, **overrides}
 
 
 def run(
@@ -166,7 +166,16 @@ def run(
     scanner = scanner or FakeScanner(api=api)
     progress = RecordingProgress()
     result = run_analysis(
-        cfg, PROFILES, api, lambda: scanner, FixedClock(), lambda s: None, progress, commands=PLAIN, **kwargs
+        cfg,
+        PROFILES,
+        api,
+        lambda: scanner,
+        FixedClock(),
+        lambda s: None,
+        progress,
+        commands=PLAIN,
+        tool_version="0.5.0",
+        **kwargs,
     )
     return result, api, scanner, progress
 
@@ -203,7 +212,7 @@ def test_the_environment_is_checked_before_the_passwords_and_only_when_a_site_sc
     quiet = loaded({"default": {"wlans": {"SSID-1": "Standard"}}})
     result, api, scanner, _ = run(quiet, environment_check=broken_environment)
     assert result.verdict is RunVerdict.OK and scanner.calls == [] and "scan:AP-1" not in api.calls
-    # A site without neighbour pairs has no scan configured, with or without `--no-scan`.
+    # A site without neighbor pairs has no scan configured, with or without `--no-scan`.
     assert result.reports[0].scan.state is ScanState.NOT_CONFIGURED
     assert run(quiet, skip_scan=True)[0].reports[0].scan.state is ScanState.NOT_CONFIGURED
     # `--no-scan` skips both checks as well.
@@ -218,7 +227,7 @@ def test_every_site_is_resolved_read_and_prepared_before_the_first_scan() -> Non
     reads = list(api.calls[:first_scan])
     assert any(c.startswith("devices:site-2") for c in reads) and any(c.startswith("settings:site-2") for c in reads)
     assert all(not c.startswith("scan:") for c in reads)
-    # Sites run serially in configuration order; the scan of site-2 starts only after site 1 is analysed.
+    # Sites run serially in configuration order; the scan of site-2 starts only after site 1 is analyzed.
     assert [e for e in progress.events if e[0] in ("site", "analysis")] == [
         ("site", "default", "True"),
         ("analysis", "default"),
@@ -439,7 +448,7 @@ def test_a_scanning_run_feeds_the_matrix_and_reports_what_the_scanner_heard() ->
                 clients=None,
                 problems=(),
             )
-            peers = {p for a, ps in NEIGHBOURS.items() for p in ([a, *ps] if target.ap_name in (a, *ps) else [])}
+            peers = {p for a, ps in NEIGHBORS.items() for p in ([a, *ps] if target.ap_name in (a, *ps) else [])}
             heard = {p: {Band.GHZ_2: -70, Band.GHZ_5: -70} for p in peers if p != target.ap_name}
             return hears(snap, target.ap_name, **heard)
 
@@ -450,7 +459,7 @@ def test_a_scanning_run_feeds_the_matrix_and_reports_what_the_scanner_heard() ->
     report = result.reports[0]
     assert report.scan.passes == 2 and report.scan.successes_by_ap == {"AP-1": 2, "AP-2": 2, "AP-3": 2, "AP-4": 2}
     one_2g = next(b for ap in report.aps for b in ap.bands if ap.name == "AP-1" and b.band is Band.GHZ_2)
-    assert one_2g.neighbours and one_2g.neighbours[0].rssi_dbm == -70 and one_2g.neighbours[0].samples == 2
+    assert one_2g.neighbors and one_2g.neighbors[0].rssi_dbm == -70 and one_2g.neighbors[0].samples == 2
     assert result.verdict is RunVerdict.OK
     assert replace(result.outcomes[0], site_id="x").scanned_ap_count == 4
 

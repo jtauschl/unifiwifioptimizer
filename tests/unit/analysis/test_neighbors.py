@@ -1,4 +1,4 @@
-"""The neighbour matrix: direction, aggregation on the peer's primary frequency, mixed pass statuses, every
+"""The neighbor matrix: direction, aggregation on the peer's primary frequency, mixed pass statuses, every
 missing reason in priority order, reciprocity, the DFS evidence rule, receiver offsets, the heard graph."""
 
 from dataclasses import replace
@@ -10,15 +10,15 @@ from hypothesis import strategies as st
 from unifiwifioptimizer.analysis.neighbors import (
     NOT_RECIPROCITY_ELIGIBLE,
     BandUsage,
-    NeighbourMatrix,
+    NeighborMatrix,
     PeerReading,
     asymmetric_pairs,
     build_matrix,
     heard_graph_edges,
-    notable_receiver_offset,
+    notable_receiver_diff,
     peers_on_band,
     reduce_band_passes,
-    symmetric_neighbours,
+    symmetric_neighbors,
 )
 from unifiwifioptimizer.domain.analysis import MissingReason, ReadingSource
 from unifiwifioptimizer.domain.models import Band
@@ -49,16 +49,16 @@ FOUR = {
 PAIR = {"AP-1": frozenset({"AP-2"})}
 
 
-def cell(matrix: NeighbourMatrix, ap: str, band: Band, peer: str) -> PeerReading:
+def cell(matrix: NeighborMatrix, ap: str, band: Band, peer: str) -> PeerReading:
     return next(c for c in matrix.of(ap, band) if c.peer == peer)
 
 
 Passes = dict[str, list[ScanPass | ScanFailure]]
 
 
-def test_the_adjacency_is_symmetrised_and_one_sided_pairs_are_named() -> None:
+def test_the_adjacency_is_symmetrized_and_one_sided_pairs_are_named() -> None:
     one_sided = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-3": frozenset({"AP-1"})}
-    assert symmetric_neighbours(one_sided) == {
+    assert symmetric_neighbors(one_sided) == {
         "AP-1": frozenset({"AP-2", "AP-3"}),
         "AP-2": frozenset({"AP-1"}),
         "AP-3": frozenset({"AP-1"}),
@@ -161,7 +161,7 @@ def test_every_missing_reason_in_priority_order(make: str, expected: MissingReas
     snap = SNAP
     heard_others = hears(snap, "AP-2", **{"AP-1": {Band.GHZ_2: -60, Band.GHZ_5: -60}})
     passes: Passes = {"AP-2": [heard_others]}
-    neighbours = {"AP-3": frozenset({"AP-2"})}
+    neighbors = {"AP-3": frozenset({"AP-2"})}
     skipped = False
     band = Band.GHZ_5
     if make == "skipped":
@@ -171,7 +171,7 @@ def test_every_missing_reason_in_priority_order(make: str, expected: MissingReas
     elif make == "peer_offline":
         snap = with_ap(snap, replace(ap_named(snap, "AP-2"), state_code=0))
     elif make == "peer_unknown":
-        neighbours = {"AP-3": frozenset({"Ghost"})}
+        neighbors = {"AP-3": frozenset({"Ghost"})}
     elif make == "self_dfs_wait":
         snap = with_ap(snap, with_stats(ap_named(snap, "AP-3"), band, state="DFS_WAIT"))
     elif make == "peer_dfs_wait":
@@ -196,7 +196,7 @@ def test_every_missing_reason_in_priority_order(make: str, expected: MissingReas
         # AP-2 heard a foreign BSS on DFS channel 100: the scanner can see DFS channels.
         passes = {"AP-2": [scan_pass(five=band_scan(band, (foreign(band, -80, 100),)))]}
     peer_name = "Ghost" if make == "peer_unknown" else "AP-2"
-    matrix = build_matrix(snap, site_scan(snap, passes), neighbours, scan_skipped=skipped)
+    matrix = build_matrix(snap, site_scan(snap, passes), neighbors, scan_skipped=skipped)
     c = cell(matrix, "AP-3", band, peer_name)
     assert c.rssi_dbm is None and c.source is None and c.reason is expected
 
@@ -290,7 +290,7 @@ def test_a_both_way_miss_is_a_verdict_not_a_blocking_peer() -> None:
     assert cell(build_matrix(offline, None, PAIR, scan_skipped=False), "AP-1", Band.GHZ_2, "AP-2").blocking is False
 
 
-def test_the_receiver_offset_is_carried_always_and_notable_only_at_the_rcpi_tolerance() -> None:
+def test_the_receiver_diff_is_carried_always_and_notable_only_at_the_rcpi_tolerance() -> None:
     # AP-1 (17 dBm) at AP-2: -70; AP-2 (6 dBm) at AP-1: -83 → offset -70 - (-83) - (17 - 6) = 2 dB.
     scan = site_scan(
         SNAP,
@@ -301,8 +301,8 @@ def test_the_receiver_offset_is_carried_always_and_notable_only_at_the_rcpi_tole
     )
     matrix = build_matrix(SNAP, scan, PAIR, scan_skipped=False)
     small = cell(matrix, "AP-1", Band.GHZ_2, "AP-2")
-    assert small.receiver_offset_db == 2 and not notable_receiver_offset(small)
-    assert cell(matrix, "AP-2", Band.GHZ_2, "AP-1").receiver_offset_db == -2
+    assert small.receiver_diff_db == 2 and not notable_receiver_diff(small)
+    assert cell(matrix, "AP-2", Band.GHZ_2, "AP-1").receiver_diff_db == -2
     louder = site_scan(
         SNAP,
         {
@@ -311,7 +311,7 @@ def test_the_receiver_offset_is_carried_always_and_notable_only_at_the_rcpi_tole
         },
     )
     big = cell(build_matrix(SNAP, louder, PAIR, scan_skipped=False), "AP-1", Band.GHZ_2, "AP-2")
-    assert big.receiver_offset_db == RCPI_ACCURACY_DB and notable_receiver_offset(big)
+    assert big.receiver_diff_db == RCPI_ACCURACY_DB and notable_receiver_diff(big)
 
 
 def test_without_stats_the_majority_frequency_decides() -> None:
@@ -326,7 +326,7 @@ def test_without_stats_the_majority_frequency_decides() -> None:
 
 
 def test_the_heard_graph_covers_unconfigured_pairs_with_the_median_rule() -> None:
-    # AP-1 and AP-4 are not configured neighbours; AP-4 heard AP-1 at -82 once and -90 once → median -86: no edge.
+    # AP-1 and AP-4 are not configured neighbors; AP-4 heard AP-1 at -82 once and -90 once → median -86: no edge.
     scan = site_scan(
         SNAP,
         {

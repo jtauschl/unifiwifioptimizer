@@ -257,7 +257,7 @@ def _optimize_group(
         )
 
     # The search order is stable under controller and scan ordering. Greedy assignments only inspect already
-    # assigned neighbours; subsequent local improvement considers the complete measured graph.
+    # assigned neighbors; subsequent local improvement considers the complete measured graph.
     order = sorted(
         range(len(ordered)), key=lambda i: (-sum(max(0, e.rssi_dbm + 83) for _, e in incident[i]), ordered[i].name)
     )

@@ -29,8 +29,8 @@ again.
 ## Installation
 
 The tool installs as a Python package: `uv tool install unifiwifioptimizer` or `pipx install unifiwifioptimizer`.
-The Bash tool, `install.sh`, `uninstall.sh`, the Ruby dependency and `sshpass` are gone. Python 3.11 and OpenSSH 8.4
-are required.
+The Bash tool, `install.sh`, `uninstall.sh`, the Ruby dependency and `sshpass` are gone. Python 3.11 is required, and
+OpenSSH 8.4 for a scan.
 
 If you installed 0.4.x with `install.sh`, move your configuration and any edited `profiles.yaml` first: the 0.4.x
 uninstaller deletes the directory they live in. If you ran the tool from a clone, move them out of the clone. Then
@@ -133,7 +133,7 @@ in a `profiles.yaml` next to the configuration file in use (never the legacy dat
 A 6 GHz radio is its own band and is reported as not evaluated. 0.4.x had no 6 GHz band and could take a lone `6e`
 radio for the 5 GHz one.
 
-No action: the 2.4 GHz and 5 GHz radios of the same access point are still analysed.
+No action: the 2.4 GHz and 5 GHz radios of the same access point are still analyzed.
 
 ## YAML booleans
 
@@ -148,7 +148,7 @@ with exit code 3. A mode such as `dns_assistance_mode: off` needs no change.
 The recommendations changed their inputs, so the numbers differ from 0.4.x on the same site:
 
 - Transmit power rests on the effective power (`radio_table_stats.tx_power`), not the configured one.
-- The weakest configured neighbour decides, not the mean; the missing-peer +1 dB nudge is gone.
+- The weakest configured neighbor decides, not the mean; the missing-peer +1 dB nudge is gone.
 - A zero sighting raises to the maximum only after a miss in both directions with working scans.
 - Readings are the median over passes on the peer's channel.
 
@@ -157,20 +157,20 @@ baseline (`docs/ALGORITHM.md` has the derivation).
 
 ## Channel and roaming checks
 
-- The colouring check replaces the 60/320 MHz width budgets and the "more than three 2.4 GHz peers" rule.
-- Roaming Assistant is read from the WLAN only; 0.4.x read it per radio. On a controller without the WLAN-level field
+- The coloring check replaces the 60/320 MHz width budgets and the "more than three 2.4 GHz peers" rule.
+- Handoff Suggestions (802.11v) is read from the WLAN only; 0.4.x read it per radio. On a controller without the WLAN-level field
   the check reports the older API instead of a verdict.
 - An enabled Minimum RSSI is no longer flagged by itself: it is a change only when it differs from the value to set
   (the derived value moved into the controller's range; a setting at that end counts as confirmed). On a 5 GHz radio
   the advisory `min_rssi_before_roaming` appears when the disconnect would fire before the roaming trigger; the advisory
   `min_rssi_without_alternative`, on both bands, appears when an enabled Minimum RSSI sits on a radio with no configured
-  neighbour or whose weakest neighbour stays out of reach at the effective maximum (`docs/ALGORITHM.md` §6). A coverage gap formerly reported as `min_rssi_before_roaming` now has the second code.
+  neighbor or whose weakest neighbor stays out of reach at the effective maximum (`docs/ALGORITHM.md` §6). A coverage gap formerly reported as `min_rssi_before_roaming` now has the second code.
 
 No configuration change is needed.
 
 ## Output and failures
 
-- The report is plain text without the 0.4.x colour codes in files and pipes; the check marks are coloured only on a
+- The report is plain text without the 0.4.x color codes in files and pipes; the check marks are colored only on a
   terminal. Use `--json` where a script reads the result.
 - 0.5.0 reads `apgroups`, `networkconf`, `usergroup` and `setting` in addition to the endpoints 0.4.x read. A failing
   endpoint aborts the run with exit code 1; the error text names it. Fix the cause, then run again.

@@ -2,7 +2,7 @@ from collections import Counter
 from dataclasses import replace
 
 from unifiwifioptimizer.analysis.airtime import airtime_of
-from unifiwifioptimizer.analysis.channels import analyse_channels
+from unifiwifioptimizer.analysis.channels import analyze_channels
 from unifiwifioptimizer.analysis.clients import clients_of, unassignable, unassignable_finding
 from unifiwifioptimizer.analysis.groups import group_reports
 from unifiwifioptimizer.analysis.neighbors import build_matrix
@@ -28,7 +28,7 @@ def test_groups_list_missing_pairs_with_direction_and_reasons_and_overlapping_ch
     }
     snap = with_ap(SNAP, with_stats(ap_named(SNAP, "AP-4"), Band.GHZ_2, channel=6))
     matrix = build_matrix(snap, site_scan(snap, passes), FOUR, scan_skipped=False)
-    channels = analyse_channels(snap, None, FOUR, None)
+    channels = analyze_channels(snap, None, FOUR, None)
     (report,) = group_reports(matrix, channels)
     assert report.members == ("AP-1", "AP-2", "AP-3", "AP-4") and not report.clean
     directions = {(m.band, m.a, m.b): m.direction for m in report.missing}
@@ -56,13 +56,13 @@ def test_a_clean_group_is_clean_and_components_are_separate_reports() -> None:
     }
     two_pairs = {"AP-1": frozenset({"AP-2"}), "AP-3": frozenset({"AP-4"})}
     matrix = build_matrix(SNAP, site_scan(SNAP, passes), two_pairs, scan_skipped=False)
-    reports = group_reports(matrix, analyse_channels(SNAP, None, two_pairs, None))
+    reports = group_reports(matrix, analyze_channels(SNAP, None, two_pairs, None))
     assert [r.members for r in reports] == [("AP-1", "AP-2"), ("AP-3", "AP-4")] and all(r.clean for r in reports)
 
 
 def test_airtime_is_reported_as_values_or_not_at_all() -> None:
     summary = airtime_of(ap_named(SNAP, "AP-2"), Band.GHZ_5)
-    assert summary is not None and (summary.utilisation_pct, summary.tx_retries_pct, summary.client_count) == (
+    assert summary is not None and (summary.utilization_pct, summary.tx_retries_pct, summary.client_count) == (
         1,
         21.3,
         4,
@@ -70,7 +70,7 @@ def test_airtime_is_reported_as_values_or_not_at_all() -> None:
     assert airtime_of(without_stats(ap_named(SNAP, "AP-2"), Band.GHZ_5), Band.GHZ_5) is None
     blank = with_stats(
         ap_named(SNAP, "AP-2"), Band.GHZ_5,
-        channel_utilisation_pct=None, self_rx_utilisation_pct=None, self_tx_utilisation_pct=None,
+        channel_utilization_pct=None, self_rx_utilization_pct=None, self_tx_utilization_pct=None,
         tx_retries_pct=None, satisfaction_pct=None, client_count=None,
     )  # fmt: skip
     assert airtime_of(blank, Band.GHZ_5) is None

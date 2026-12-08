@@ -1,10 +1,10 @@
 # shellcheck shell=sh
-# Neighbour scan on a UniFi access point, read by the tool over `ssh … sh -s`.
+# Neighbor scan on a UniFi access point, read by the tool over `ssh … sh -s`.
 #
 # Dialect: busybox ash (the access points ship no bash). The caller prepends three assignments on stdin:
-#   SCAN_ATTEMPTS=<1..5>   consecutive `iw scan` runs per band, merged by the reader (strongest wins)
+#   SCAN_ATTEMPTS=<1 to 5>   consecutive `iw scan` runs per band, merged by the reader (strongest wins)
 #   IFACE_TOGGLE=<0|1>     whether a down scan interface may be brought up for the scan (restored after)
-#   SCAN_TIMEOUT_S=<5..25> bound on one `iw scan`, derived by the caller from its own call budget
+#   SCAN_TIMEOUT_S=<5 to 25> bound on one `iw scan`, derived by the caller from its own call budget
 # Output protocol (one line each, parsed by iw_parser.py):
 #   ===2GHZ===  STATUS=<ok|no_radio|interface_down|empty|failed> [IFACE=<name>] <filtered iw lines>
 #   ===5GHZ===  same
@@ -225,12 +225,12 @@ scan_band() {
   while [ "$_attempt" -le "$SCAN_ATTEMPTS" ]; do
     # The scan's exit status is kept apart from its output: a scan that ran and saw nothing is `empty`,
     # one that failed or hit the watchdog on every attempt is `failed` — the analysis must never read a
-    # failure as "no neighbours".
+    # failure as "no neighbors".
     _raw=$(run_iw_scan "$_usable")
     _rc=$?
     # A failed or killed scan may already have printed part of its list; a partial list must never pass
     # as a complete one, so only attempts that ran to completion contribute readings. The exit status is
-    # the only completion signal: anything in the output itself could be spoofed by a neighbour's SSID.
+    # the only completion signal: anything in the output itself could be spoofed by a neighbor's SSID.
     if [ "$_rc" = "0" ]; then
       _completed=1
       _scan=$(printf '%s\n' "$_raw" | grep -E '^BSS |^[[:space:]]+(freq|signal|SSID):')

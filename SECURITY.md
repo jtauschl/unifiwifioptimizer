@@ -26,7 +26,7 @@ Expect an acknowledgment within 5 business days.
 `unifiwifioptimizer` is a diagnostic tool that changes no setting on the controller or on an access point. It:
 
 - Reads configuration, device and (optionally) client data from the UniFi Network API with `GET` requests only.
-- Runs `ssh` to the managed access points and executes one scan script there to collect neighbour RSSI; the scan takes each radio off-channel briefly, so clients on it lose service for that time.
+- Runs `ssh` to the managed access points and executes one scan script there to collect neighbor RSSI; the scan takes each radio off-channel briefly, so clients on it lose service for that time.
 - **Never writes** to the UniFi controller. The one change it can make on an access point is bringing a scan
   interface up and down around a scan, and only when you set `scan_interface_toggle: true` for that site; the
   script puts back the interface state it found.
@@ -42,7 +42,7 @@ All recommendations are applied by you, by hand, in the UniFi Network Applicatio
 | Controller API key | `controller.api_key` in the configuration file, or the `UNIFI_API_KEY` environment variable |
 | Access-point SSH credentials | the controller (`ssh.auth: controller`), your SSH key or agent (`key`), or `ssh.password` / `UNIFI_SSH_PASSWORD` (`password`) |
 | Access-point host keys | the tool's own `known_hosts` under `$XDG_STATE_HOME/unifiwifioptimizer/` |
-| Network inventory | access-point names and MACs, WLAN names, neighbour RSSI in the report; client signal counts, never client identities |
+| Network inventory | access-point names and MACs, WLAN names, neighbor RSSI in the report; client signal counts, never client identities |
 
 The tool defends against:
 
@@ -122,7 +122,7 @@ kill or a power loss leaves the interface up. Without the toggle, an interface t
   process. It is never in an argument list, a log line, an exception message or a temporary file. With
   `ssh.auth: controller` the tool reads the controller-managed SSH credentials through the API key, which therefore
   must belong to an account with the full Administrator role.
-- Secrets are wrapped in a type that renders as `***`, and a report refuses to serialise one.
+- Secrets are wrapped in a type that renders as `***`, and a report refuses to serialize one.
 - `--dump-api DIR` writes, per endpoint, the typed models the tool read with secret-looking keys masked at every
   depth. Fields the tool does not use are never written; the dump only counts them. `DIR` must be owned by you and
   closed to others (mode `0700`), or the command stops.
@@ -131,7 +131,7 @@ kill or a power loss leaves the interface up. Without the toggle, an interface t
 
 Controller answers, `iw` output and SSH error output are untrusted. Controller JSON is parsed in exactly one place, with
 limits on size, nesting, item counts and value ranges; a record that cannot be understood is reported as unparsable
-instead of guessed. Every string that comes from the network reaches your terminal through a sanitiser that replaces
+instead of guessed. Every string that comes from the network reaches your terminal through a sanitizer that replaces
 control and escape characters, so an SSID cannot rewrite your screen.
 
 ### Memory hygiene

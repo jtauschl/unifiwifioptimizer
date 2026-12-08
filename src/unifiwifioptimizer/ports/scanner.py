@@ -1,4 +1,4 @@
-"""The neighbour scanner as the core sees it: one access point in, one pass out, or a `ScanError`."""
+"""The neighbor scanner as the core sees it: one access point in, one pass out, or a `ScanError`."""
 
 from typing import Protocol
 

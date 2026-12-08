@@ -72,14 +72,14 @@ def test_evaluate_site_follows_the_mapping_and_reports_each_configuration_proble
 
 
 def fixture_wlans() -> list:  # type: ignore[type-arg]
-    # The anonymised preset WLANs are disabled on the live site; enabled copies exercise every rule.
+    # The anonymized preset WLANs are disabled on the live site; enabled copies exercise every rule.
     return [
         replace(w, enabled=True)
         for w in parse.parse_wlans(json.loads((FIXTURES / "list_wlanconf.json").read_text())).items
     ]
 
 
-def test_the_anonymised_controller_fixture_yields_a_pinned_golden_result() -> None:
+def test_the_anonymized_controller_fixture_yields_a_pinned_golden_result() -> None:
     wlans = fixture_wlans()
     assert len(wlans) == 5
     groups = parse.parse_user_groups(json.loads((FIXTURES / "usergroup.json").read_text())).items

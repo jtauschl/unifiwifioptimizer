@@ -157,7 +157,7 @@ def printed_sentences(output: str) -> Counter[str]:
 
 
 def as_given(printed: str) -> str:
-    """The sentence the test gave to the field the printed one came from, as the whitespace-normalised output has it."""
+    """The sentence the test gave to the field the printed one came from, as the whitespace-normalized output has it."""
     tag = re.match(r"START<([^>]+)>", printed)
     assert tag is not None
     return " ".join(sentence(tag.group(1)).split())
@@ -250,7 +250,7 @@ def test_the_longest_sentence_is_longer_than_every_bound_of_a_bare_token() -> No
     assert len(sentence("x")) > max(OLD_BOUND, MAX_CHARS, text.NAME, text.SITE_ID_COLUMN, text.SITE_NAME_COLUMN)
 
 
-# --- a hostile controller still meets the sanitiser and the bound ------------------------------------------------
+# --- a hostile controller still meets the sanitizer and the bound ------------------------------------------------
 
 
 HOSTILE = "\x1b[31mred\x1b[0m‮evil\x00"
@@ -262,7 +262,7 @@ def hostile(tag: str, value: Any) -> Any:
     return f"{HOSTILE}{tag}"
 
 
-def test_a_hostile_string_in_any_sentence_field_is_sanitised(loud_report: SiteReport) -> None:
+def test_a_hostile_string_in_any_sentence_field_is_sanitized(loud_report: SiteReport) -> None:
     report = with_every_sentence(analyze_site(_extended()), hostile)
     for output in rendered(report, None) + rendered(report, WIDTH):
         assert not any(bad in output for bad in ("\x1b", "‮", "\x00"))
@@ -304,7 +304,7 @@ def test_the_note_for_an_empty_5_ghz_band_of_the_measured_model_reaches_the_read
         assert "…" not in output
 
 
-def test_a_profile_name_the_sanitiser_replaces_does_not_hide_the_diagnosis(loud_report: SiteReport) -> None:
+def test_a_profile_name_the_sanitizer_replaces_does_not_hide_the_diagnosis(loud_report: SiteReport) -> None:
     unprintable = "\U000e0001" * MAX_NAME_CHARS
     compliance = evaluate_site([standard_wlan(id="a", name="Main")], {"Main": unprintable}, PROFILES)
     report = replace(loud_report, compliance=compliance)

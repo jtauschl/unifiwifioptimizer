@@ -180,7 +180,7 @@ evidence:
   minrate_mode: {tier: vendor, source: "Cisco Catalyst 9800 best practices: fixed mandatory rates, \"Use 12Mbps mandatory as a default starting point for most networks\"; Ubiquiti: a higher minimum rate helps airtime and can block legacy clients"}
   minrate_24_kbps: {tier: vendor, source: "Cisco 9800: \"Use 12Mbps mandatory as a default starting point\" and \"Disable all 11b rates, unless needed\"; 12 Mbit/s needs -79 dBm (IEEE 802.11 OFDM minimum sensitivity), inside the 2.4 GHz cell edge of the RF model"}
   minrate_5_kbps: {tier: vendor, source: "Cisco 9800: \"Use 12Mbps mandatory as a default starting point for most networks\"; 24 Mbit/s is for \"well-designed high-density networks\""}
-  dtim_mode: {tier: vendor, source: "Ubiquiti: defaults 1 (2.4 GHz) and 3 (5/6 GHz) \"have been tuned to balance connectivity and device performance\"; adjust only for specific roaming behaviour or troubleshooting"}
+  dtim_mode: {tier: vendor, source: "Ubiquiti: defaults 1 (2.4 GHz) and 3 (5/6 GHz) \"have been tuned to balance connectivity and device performance\"; adjust only for specific roaming behavior or troubleshooting"}
   dtim_24: {tier: practice, source: "only with dtim_mode custom; no shipped profile pins a value"}
   dtim_5: {tier: practice, source: "as dtim_24"}
   dtim_6: {tier: practice, source: "as dtim_24"}

@@ -89,18 +89,18 @@ def min_rssi_before_roaming(
 
 
 def min_rssi_without_alternative(
-    ap: AccessPoint, band: Band, *, configured: bool, has_neighbours: bool, coverage_gap: bool, floor_wording: str
+    ap: AccessPoint, band: Band, *, configured: bool, has_neighbors: bool, coverage_gap: bool, floor_wording: str
 ) -> Finding | None:
     """ALGORITHM §6: an enabled Min RSSI on a radio whose clients have no other access point to go to. Only the
-    configured neighbours count (the WLAN-level view of the alternative is §7); an access point missing from the
-    neighbour configuration keeps its own finding and gets nothing here."""
+    configured neighbors count (the WLAN-level view of the alternative is §7); an access point missing from the
+    neighbor configuration keeps its own finding and gets nothing here."""
     radio = ap.radio(band)
     if not configured or radio is None or not radio.min_rssi_enabled:
         return None
-    if not has_neighbours:
-        cause = "no neighbour is configured on this band"
+    if not has_neighbors:
+        cause = "no neighbor is configured on this band"
     elif coverage_gap:
-        cause = f"the weakest neighbour stays below {floor_wording} even at the effective maximum"
+        cause = f"the weakest neighbor stays below {floor_wording} even at the effective maximum"
     else:
         return None
     message = (

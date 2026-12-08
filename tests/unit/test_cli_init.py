@@ -97,7 +97,8 @@ def test_init_whose_input_ends_at_the_first_question_says_so_and_writes_nothing(
     assert cli.main(["--config-file", str(target), "init"]) == ExitCode.ENVIRONMENT
     err = capsys.readouterr().err
     assert (
-        err.startswith("unifiwifioptimizer: error: init asks for the controller URL") and "run it in a terminal" in err
+        err.startswith("unifiwifioptimizer: error: the input of init ended before the setup was finished")
+        and "run it in a terminal" in err
     )
     assert "Traceback" not in err and not target.exists() and not target.parent.exists()
 

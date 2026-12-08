@@ -23,9 +23,9 @@ _HEX_RE = re.compile(r"[0-9a-fA-F]+")
 
 def host_key_alias(controller_origin: str, site_id: str, mac: str) -> str:
     """`uwo-<32 hex>`: SHA-256 over a length-prefixed concatenation of the three fields, so no two
-    (origin, site, mac) triples can serialise to the same bytes whatever characters they contain."""
-    serialised = "".join(f"{len(part)}:{part}" for part in (controller_origin, site_id, mac.lower()))
-    return ALIAS_PREFIX + hashlib.sha256(serialised.encode("utf-8")).hexdigest()[:ALIAS_DIGEST_CHARS]
+    (origin, site, mac) triples can serialize to the same bytes whatever characters they contain."""
+    serialized = "".join(f"{len(part)}:{part}" for part in (controller_origin, site_id, mac.lower()))
+    return ALIAS_PREFIX + hashlib.sha256(serialized.encode("utf-8")).hexdigest()[:ALIAS_DIGEST_CHARS]
 
 
 class FingerprintAlgorithm(StrEnum):

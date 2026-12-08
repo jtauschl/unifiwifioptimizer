@@ -1,4 +1,4 @@
-"""Aggregation of repeated neighbour sightings across scan passes (docs/ALGORITHM.md §2).
+"""Aggregation of repeated neighbor sightings across scan passes (docs/ALGORITHM.md §2).
 
 Readings taken on different channels are not comparable (a channel move mid-run changes the path), so
 only readings on the peer's channel count. The estimator is the median: under Gaussian reading noise of
@@ -40,7 +40,7 @@ def consensus_readings(sightings: Iterable[Sighting], expected_frequency_mhz: in
 
 
 def aggregate_rssi(sightings: Iterable[Sighting], expected_frequency_mhz: int | None = None) -> int | None:
-    """One RSSI per neighbour: the median of the usable readings, rounded half to even; None without any."""
+    """One RSSI per neighbor: the median of the usable readings, rounded half to even; None without any."""
     readings = consensus_readings(sightings, expected_frequency_mhz)
     if not readings:
         return None

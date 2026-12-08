@@ -381,7 +381,7 @@ def test_a_weak_edge_with_power_evidence_still_couples_two_radios() -> None:
     assert without_c.improved and without_c.after.channels == (120, 52)
 
 
-def test_zero_own_pressure_is_labelled_exact_whatever_the_number_of_assignments() -> None:
+def test_zero_own_pressure_is_labeled_exact_whatever_the_number_of_assignments() -> None:
     radios = tuple(radio(f"R{i:02d}", current=(1, 6, 11)[i % 3]) for i in range(12))
     edges = tuple(PlanEdge(a=radios[i].name, b=radios[i + 1].name, rssi_dbm=-65) for i in range(11))
     plan = optimize(radios, edges)

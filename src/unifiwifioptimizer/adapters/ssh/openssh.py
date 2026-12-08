@@ -56,6 +56,7 @@ CALL_BUDGET_MARGIN_S = 10
 # The variable the askpass helper reads; set only in the child, only in password mode.
 PASSWORD_ENV = "UWO_SSH_PASSWORD"  # noqa: S105 # nosec B105 — the name of a variable, not a credential
 ASKPASS_PROGRAM = "unifiwifioptimizer-askpass"
+UNQUOTABLE_PATH = 'a path handed to ssh must not contain `"` or NUL'
 SCRIPT_RESOURCE = "remote_scan.sh"
 _HEADER_RE = re.compile(r"[A-Z_]+=[0-9]+")
 _VERSION_RE = re.compile(r"OpenSSH_(\d+)\.(\d+)")
@@ -146,12 +147,22 @@ def locate_askpass() -> Path:
     return candidate.resolve()
 
 
+def option_text(path: PurePath) -> str:
+    """The absolute text of a path as ssh receives it: a relative path resolves against the working directory."""
+    return str(path) if path.is_absolute() else str(Path(path).resolve())
+
+
+def is_quotable(text: str) -> bool:
+    """False when the text holds a double quote or NUL, which an OpenSSH option value cannot carry."""
+    return '"' not in text and "\x00" not in text
+
+
 def option_path(path: PurePath) -> str:
     """A path as an `-o` option value: absolute, double-quoted (unquoted whitespace splits into two files),
     `%` doubled (OpenSSH expands `%` tokens in path options); a `"` cannot be quoted and is refused."""
-    text = str(path) if path.is_absolute() else str(Path(path).resolve())
-    if '"' in text or "\x00" in text:
-        raise ToolEnvironmentError('a path handed to ssh must not contain `"` or NUL')
+    text = option_text(path)
+    if not is_quotable(text):
+        raise ToolEnvironmentError(UNQUOTABLE_PATH)
     return '"' + text.replace("%", "%%") + '"'
 
 

@@ -12,7 +12,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 0,
                 "tx_retries_pct": 0.0,
-                "utilisation_pct": 0
+                "utilization_pct": 0
               },
               "band": "2g",
               "cac_seconds": null,
@@ -25,7 +25,7 @@
               "findings": [
                 {
                   "band": "2g",
-                  "code": "receiver_offset",
+                  "code": "receiver_diff",
                   "message": "AP-1 and AP-2 disagree by -12 dB after the power difference; one receiver reads the other's beacons systematically off",
                   "peers": [
                     "AP-2"
@@ -43,12 +43,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": null,
                   "peer": "AP-2",
                   "reason": null,
-                  "receiver_offset_db": -12,
+                  "receiver_diff_db": -12,
                   "rssi_dbm": -70,
                   "samples": 3,
                   "source": "measured"
@@ -63,7 +63,7 @@
                   "current_mode": "auto",
                   "derived_dbm": null,
                   "kind": "confirmed",
-                  "reason": "weakest neighbour inside the corridor",
+                  "reason": "weakest neighbor inside the corridor",
                   "recommended": 17,
                   "setting": "tx_power",
                   "subject": "AP-1",
@@ -105,7 +105,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 0,
                 "tx_retries_pct": 0.0,
-                "utilisation_pct": 4
+                "utilization_pct": 4
               },
               "band": "5g",
               "cac_seconds": null,
@@ -134,12 +134,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": "below_unfixable",
                   "peer": "AP-2",
                   "reason": null,
-                  "receiver_offset_db": -3,
+                  "receiver_diff_db": -3,
                   "rssi_dbm": -72,
                   "samples": 3,
                   "source": "measured"
@@ -154,7 +154,7 @@
                   "current_mode": "auto",
                   "derived_dbm": null,
                   "kind": "change",
-                  "reason": "weakest neighbour below the corridor",
+                  "reason": "weakest neighbor below the corridor",
                   "recommended": 23,
                   "setting": "tx_power",
                   "subject": "AP-1",
@@ -209,7 +209,7 @@
                 "self_rx_pct": 1,
                 "self_tx_pct": 1,
                 "tx_retries_pct": 10.9,
-                "utilisation_pct": 12
+                "utilization_pct": 12
               },
               "band": "2g",
               "cac_seconds": null,
@@ -222,7 +222,7 @@
               "findings": [
                 {
                   "band": "2g",
-                  "code": "receiver_offset",
+                  "code": "receiver_diff",
                   "message": "AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's beacons systematically off",
                   "peers": [
                     "AP-3"
@@ -240,12 +240,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": null,
                   "peer": "AP-1",
                   "reason": null,
-                  "receiver_offset_db": 12,
+                  "receiver_diff_db": 12,
                   "rssi_dbm": -69,
                   "samples": 3,
                   "source": "measured"
@@ -254,7 +254,7 @@
                   "marker": "below_fixed",
                   "peer": "AP-3",
                   "reason": null,
-                  "receiver_offset_db": 6,
+                  "receiver_diff_db": 6,
                   "rssi_dbm": -74,
                   "samples": 3,
                   "source": "measured"
@@ -269,7 +269,7 @@
                   "current_mode": "custom",
                   "derived_dbm": null,
                   "kind": "change",
-                  "reason": "weakest neighbour below the corridor",
+                  "reason": "weakest neighbor below the corridor",
                   "recommended": 10,
                   "setting": "tx_power",
                   "subject": "AP-2",
@@ -312,7 +312,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 1,
                 "tx_retries_pct": 21.3,
-                "utilisation_pct": 1
+                "utilization_pct": 1
               },
               "band": "5g",
               "cac_seconds": 60,
@@ -326,7 +326,7 @@
                 {
                   "band": "5g",
                   "code": "coverage_gap",
-                  "message": "the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modelled: verify with clients, then add an access point or accept",
+                  "message": "the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modeled: verify with clients, then add an access point or accept the gap",
                   "peers": [
                     "AP-1",
                     "AP-3"
@@ -336,7 +336,7 @@
                 },
                 {
                   "band": "5g",
-                  "code": "receiver_offset",
+                  "code": "receiver_diff",
                   "message": "AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's beacons systematically off",
                   "peers": [
                     "AP-3"
@@ -354,12 +354,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": "below_unfixable",
                   "peer": "AP-1",
                   "reason": null,
-                  "receiver_offset_db": 3,
+                  "receiver_diff_db": 3,
                   "rssi_dbm": -71,
                   "samples": 3,
                   "source": "measured"
@@ -368,7 +368,7 @@
                   "marker": "below_unfixable",
                   "peer": "AP-3",
                   "reason": null,
-                  "receiver_offset_db": 6,
+                  "receiver_diff_db": 6,
                   "rssi_dbm": -68,
                   "samples": 3,
                   "source": "measured"
@@ -437,7 +437,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 3,
                 "tx_retries_pct": 0.0,
-                "utilisation_pct": 30
+                "utilization_pct": 30
               },
               "band": "2g",
               "cac_seconds": null,
@@ -457,12 +457,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": "below_fixed",
                   "peer": "AP-2",
                   "reason": null,
-                  "receiver_offset_db": -6,
+                  "receiver_diff_db": -6,
                   "rssi_dbm": -75,
                   "samples": 3,
                   "source": "measured"
@@ -471,7 +471,7 @@
                   "marker": "below_fixed",
                   "peer": "AP-4",
                   "reason": "peer_scan_empty",
-                  "receiver_offset_db": null,
+                  "receiver_diff_db": null,
                   "rssi_dbm": -76,
                   "samples": 0,
                   "source": "reciprocity"
@@ -486,7 +486,7 @@
                   "current_mode": "custom",
                   "derived_dbm": null,
                   "kind": "change",
-                  "reason": "weakest neighbour below the corridor",
+                  "reason": "weakest neighbor below the corridor",
                   "recommended": 17,
                   "setting": "tx_power",
                   "subject": "AP-3",
@@ -529,7 +529,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 0,
                 "tx_retries_pct": 17.5,
-                "utilisation_pct": 3
+                "utilization_pct": 3
               },
               "band": "5g",
               "cac_seconds": 60,
@@ -560,12 +560,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": null,
                   "peer": "AP-2",
                   "reason": null,
-                  "receiver_offset_db": -6,
+                  "receiver_diff_db": -6,
                   "rssi_dbm": -69,
                   "samples": 3,
                   "source": "measured"
@@ -574,7 +574,7 @@
                   "marker": null,
                   "peer": "AP-4",
                   "reason": "not_sighted",
-                  "receiver_offset_db": null,
+                  "receiver_diff_db": null,
                   "rssi_dbm": null,
                   "samples": 0,
                   "source": null
@@ -589,7 +589,7 @@
                   "current_mode": "custom",
                   "derived_dbm": null,
                   "kind": "held",
-                  "reason": "at the effective maximum, neighbour unsighted",
+                  "reason": "at the effective maximum, neighbor unsighted",
                   "recommended": 23,
                   "setting": "tx_power",
                   "subject": "AP-3",
@@ -643,7 +643,7 @@
                 "self_rx_pct": 0,
                 "self_tx_pct": 0,
                 "tx_retries_pct": 20.8,
-                "utilisation_pct": 11
+                "utilization_pct": 11
               },
               "band": "2g",
               "cac_seconds": null,
@@ -657,7 +657,7 @@
                 {
                   "band": "2g",
                   "code": "radio_restart_suggested",
-                  "message": "the scan saw nothing on this band, so its readings of its neighbours and its channel evidence are missing; restart the radio or the access point to restore it",
+                  "message": "the scan saw nothing on this band, so its readings of its neighbors and its channel evidence are missing; restart the radio or the access point to restore it",
                   "peers": [
                     "AP-3"
                   ],
@@ -670,12 +670,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": "below_fixed",
                   "peer": "AP-3",
                   "reason": null,
-                  "receiver_offset_db": null,
+                  "receiver_diff_db": null,
                   "rssi_dbm": -77,
                   "samples": 3,
                   "source": "measured"
@@ -690,7 +690,7 @@
                   "current_mode": "custom",
                   "derived_dbm": null,
                   "kind": "change",
-                  "reason": "weakest neighbour below the corridor",
+                  "reason": "weakest neighbor below the corridor",
                   "recommended": 17,
                   "setting": "tx_power",
                   "subject": "AP-4",
@@ -733,7 +733,7 @@
                 "self_rx_pct": 4,
                 "self_tx_pct": 3,
                 "tx_retries_pct": 13.2,
-                "utilisation_pct": 8
+                "utilization_pct": 8
               },
               "band": "5g",
               "cac_seconds": null,
@@ -764,12 +764,12 @@
                 "dbm": null,
                 "enabled": false
               },
-              "neighbours": [
+              "neighbors": [
                 {
                   "marker": null,
                   "peer": "AP-3",
                   "reason": "not_sighted",
-                  "receiver_offset_db": null,
+                  "receiver_diff_db": null,
                   "rssi_dbm": null,
                   "samples": 0,
                   "source": null
@@ -784,7 +784,7 @@
                   "current_mode": "custom",
                   "derived_dbm": null,
                   "kind": "held",
-                  "reason": "at the effective maximum, neighbour unsighted",
+                  "reason": "at the effective maximum, neighbor unsighted",
                   "recommended": 18,
                   "setting": "tx_power",
                   "subject": "AP-4",
@@ -998,7 +998,7 @@
               {
                 "actual": "Disabled",
                 "code": "mac_filter",
-                "detail": "adds little security and locks out clients that randomise their MAC address",
+                "detail": "adds little security and locks out clients that randomize their MAC address",
                 "expected": null,
                 "status": "not_prescribed",
                 "subject": "SSID-1"
@@ -1110,7 +1110,7 @@
               {
                 "actual": "Enabled, -75 dBm",
                 "code": "roaming_assistant",
-                "detail": "threshold not derived: AP-3: no reading of neighbour AP-4 (not sighted)",
+                "detail": "threshold not derived: AP-3: no reading of neighbor AP-4 (not sighted)",
                 "expected": "Enabled",
                 "status": "incomplete",
                 "subject": "SSID-1"
@@ -1342,7 +1342,7 @@
           {
             "actual": "Disabled",
             "code": "mac_filter",
-            "detail": "adds little security and locks out clients that randomise their MAC address",
+            "detail": "adds little security and locks out clients that randomize their MAC address",
             "expected": null,
             "status": "not_prescribed",
             "subject": "SSID-1"
@@ -1454,7 +1454,7 @@
           {
             "actual": "Enabled, -75 dBm",
             "code": "roaming_assistant",
-            "detail": "threshold not derived: AP-3: no reading of neighbour AP-4 (not sighted)",
+            "detail": "threshold not derived: AP-3: no reading of neighbor AP-4 (not sighted)",
             "expected": "Enabled",
             "status": "incomplete",
             "subject": "SSID-1"
@@ -1487,8 +1487,8 @@
         "findings": [
           {
             "band": null,
-            "code": "neighbours_asymmetric",
-            "message": "lists AP-2 as a neighbour, which does not list it back; both directions are evaluated",
+            "code": "neighbors_asymmetric",
+            "message": "lists AP-2 as a neighbor, which does not list it back; both directions are evaluated",
             "peers": [
               "AP-2"
             ],
@@ -1497,8 +1497,8 @@
           },
           {
             "band": null,
-            "code": "neighbours_asymmetric",
-            "message": "lists AP-3 as a neighbour, which does not list it back; both directions are evaluated",
+            "code": "neighbors_asymmetric",
+            "message": "lists AP-3 as a neighbor, which does not list it back; both directions are evaluated",
             "peers": [
               "AP-3"
             ],
@@ -1507,8 +1507,8 @@
           },
           {
             "band": null,
-            "code": "neighbours_asymmetric",
-            "message": "lists AP-4 as a neighbour, which does not list it back; both directions are evaluated",
+            "code": "neighbors_asymmetric",
+            "message": "lists AP-4 as a neighbor, which does not list it back; both directions are evaluated",
             "peers": [
               "AP-4"
             ],
@@ -1517,7 +1517,7 @@
           },
           {
             "band": "2g",
-            "code": "receiver_offset",
+            "code": "receiver_diff",
             "message": "AP-1 and AP-2 disagree by -12 dB after the power difference; one receiver reads the other's beacons systematically off",
             "peers": [
               "AP-2"
@@ -1535,7 +1535,7 @@
           },
           {
             "band": "2g",
-            "code": "receiver_offset",
+            "code": "receiver_diff",
             "message": "AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's beacons systematically off",
             "peers": [
               "AP-3"
@@ -1546,7 +1546,7 @@
           {
             "band": "5g",
             "code": "coverage_gap",
-            "message": "the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modelled: verify with clients, then add an access point or accept",
+            "message": "the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modeled: verify with clients, then add an access point or accept the gap",
             "peers": [
               "AP-1",
               "AP-3"
@@ -1556,7 +1556,7 @@
           },
           {
             "band": "5g",
-            "code": "receiver_offset",
+            "code": "receiver_diff",
             "message": "AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's beacons systematically off",
             "peers": [
               "AP-3"
@@ -1577,7 +1577,7 @@
           {
             "band": "2g",
             "code": "radio_restart_suggested",
-            "message": "the scan saw nothing on this band, so its readings of its neighbours and its channel evidence are missing; restart the radio or the access point to restore it",
+            "message": "the scan saw nothing on this band, so its readings of its neighbors and its channel evidence are missing; restart the radio or the access point to restore it",
             "peers": [
               "AP-3"
             ],
@@ -1606,7 +1606,7 @@
             "current_mode": "auto",
             "derived_dbm": null,
             "kind": "confirmed",
-            "reason": "weakest neighbour inside the corridor",
+            "reason": "weakest neighbor inside the corridor",
             "recommended": 17,
             "setting": "tx_power",
             "subject": "AP-1",
@@ -1632,7 +1632,7 @@
             "current_mode": "auto",
             "derived_dbm": null,
             "kind": "change",
-            "reason": "weakest neighbour below the corridor",
+            "reason": "weakest neighbor below the corridor",
             "recommended": 23,
             "setting": "tx_power",
             "subject": "AP-1",
@@ -1659,7 +1659,7 @@
             "current_mode": "custom",
             "derived_dbm": null,
             "kind": "change",
-            "reason": "weakest neighbour below the corridor",
+            "reason": "weakest neighbor below the corridor",
             "recommended": 10,
             "setting": "tx_power",
             "subject": "AP-2",
@@ -1712,7 +1712,7 @@
             "current_mode": "custom",
             "derived_dbm": null,
             "kind": "change",
-            "reason": "weakest neighbour below the corridor",
+            "reason": "weakest neighbor below the corridor",
             "recommended": 17,
             "setting": "tx_power",
             "subject": "AP-3",
@@ -1739,7 +1739,7 @@
             "current_mode": "custom",
             "derived_dbm": null,
             "kind": "held",
-            "reason": "at the effective maximum, neighbour unsighted",
+            "reason": "at the effective maximum, neighbor unsighted",
             "recommended": 23,
             "setting": "tx_power",
             "subject": "AP-3",
@@ -1765,7 +1765,7 @@
             "current_mode": "custom",
             "derived_dbm": null,
             "kind": "change",
-            "reason": "weakest neighbour below the corridor",
+            "reason": "weakest neighbor below the corridor",
             "recommended": 17,
             "setting": "tx_power",
             "subject": "AP-4",
@@ -1792,7 +1792,7 @@
             "current_mode": "custom",
             "derived_dbm": null,
             "kind": "held",
-            "reason": "at the effective maximum, neighbour unsighted",
+            "reason": "at the effective maximum, neighbor unsighted",
             "recommended": 18,
             "setting": "tx_power",
             "subject": "AP-4",
@@ -1835,8 +1835,7 @@
               "band": "5g",
               "direction": "both",
               "reasons": [
-                "AP-4: not sighted",
-                "AP-3: not sighted"
+                "not sighted"
               ]
             }
           ],
@@ -1892,8 +1891,8 @@
             }
           ],
           "reasons": [
-            "AP-3: no reading of neighbour AP-4 (not sighted)",
-            "AP-4: no reading of neighbour AP-3 (not sighted)"
+            "AP-3: no reading of neighbor AP-4 (not sighted)",
+            "AP-4: no reading of neighbor AP-3 (not sighted)"
           ],
           "status": "incomplete",
           "threshold_dbm": null,
@@ -1932,8 +1931,8 @@
             }
           ],
           "reasons": [
-            "AP-3: no reading of neighbour AP-4 (not sighted)",
-            "AP-4: no reading of neighbour AP-3 (not sighted)"
+            "AP-3: no reading of neighbor AP-4 (not sighted)",
+            "AP-4: no reading of neighbor AP-3 (not sighted)"
           ],
           "status": "incomplete",
           "threshold_dbm": null,
@@ -1972,8 +1971,8 @@
             }
           ],
           "reasons": [
-            "AP-3: no reading of neighbour AP-4 (not sighted)",
-            "AP-4: no reading of neighbour AP-3 (not sighted)"
+            "AP-3: no reading of neighbor AP-4 (not sighted)",
+            "AP-4: no reading of neighbor AP-3 (not sighted)"
           ],
           "status": "incomplete",
           "threshold_dbm": null,
@@ -2012,8 +2011,8 @@
             }
           ],
           "reasons": [
-            "AP-3: no reading of neighbour AP-4 (not sighted)",
-            "AP-4: no reading of neighbour AP-3 (not sighted)"
+            "AP-3: no reading of neighbor AP-4 (not sighted)",
+            "AP-4: no reading of neighbor AP-3 (not sighted)"
           ],
           "status": "incomplete",
           "threshold_dbm": null,
@@ -2052,8 +2051,8 @@
             }
           ],
           "reasons": [
-            "AP-3: no reading of neighbour AP-4 (not sighted)",
-            "AP-4: no reading of neighbour AP-3 (not sighted)"
+            "AP-3: no reading of neighbor AP-4 (not sighted)",
+            "AP-4: no reading of neighbor AP-3 (not sighted)"
           ],
           "status": "incomplete",
           "threshold_dbm": null,
@@ -2088,8 +2087,8 @@
       "site_findings": [
         {
           "band": null,
-          "code": "neighbours_asymmetric",
-          "message": "lists AP-2 as a neighbour, which does not list it back; both directions are evaluated",
+          "code": "neighbors_asymmetric",
+          "message": "lists AP-2 as a neighbor, which does not list it back; both directions are evaluated",
           "peers": [
             "AP-2"
           ],
@@ -2098,8 +2097,8 @@
         },
         {
           "band": null,
-          "code": "neighbours_asymmetric",
-          "message": "lists AP-3 as a neighbour, which does not list it back; both directions are evaluated",
+          "code": "neighbors_asymmetric",
+          "message": "lists AP-3 as a neighbor, which does not list it back; both directions are evaluated",
           "peers": [
             "AP-3"
           ],
@@ -2108,8 +2107,8 @@
         },
         {
           "band": null,
-          "code": "neighbours_asymmetric",
-          "message": "lists AP-4 as a neighbour, which does not list it back; both directions are evaluated",
+          "code": "neighbors_asymmetric",
+          "message": "lists AP-4 as a neighbor, which does not list it back; both directions are evaluated",
           "peers": [
             "AP-4"
           ],
@@ -2119,6 +2118,7 @@
       ],
       "site_id": "default",
       "site_name": "Site-1",
+      "tool_version": "0.5.0",
       "unparsable": [],
       "verifiable_ap_count": 4
     }

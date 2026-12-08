@@ -1,5 +1,6 @@
 """The commands the tool prints: where each option sits, how a path is quoted, and that a person can paste them."""
 
+import argparse
 import shlex
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from unifiwifioptimizer.cli.printed import printed_commands
 from unifiwifioptimizer.config.load import load_config
 from unifiwifioptimizer.domain.analysis import PartialReason
 from unifiwifioptimizer.domain.commands import PROGRAM, PrintedCommands
-from unifiwifioptimizer.domain.errors import MAX_ERROR_CHARS, MAX_PATH_CHARS, ConfigNotFoundError
+from unifiwifioptimizer.domain.errors import MAX_ERROR_CHARS, MAX_PATH_CHARS, ConfigError, ConfigNotFoundError
 from unifiwifioptimizer.domain.hostkeys import TrustRefusalKind
 from unifiwifioptimizer.domain.scan import ScanFailureKind
 from unifiwifioptimizer.report.safe_text import safe_text
@@ -198,7 +199,7 @@ def worst_exit_5_line(quoted_length: int) -> tuple[str, PrintedCommands]:
         withheld=(),
     )
     result = RunResult(reports=(), outcomes=(outcome("s" * 64, count=9999),), host_key_gate_ran=True)
-    (line,) = cli.host_key_exit_lines(result, commands)
+    (line,) = cli.exit_lines(result, commands)
     return line, commands
 
 
@@ -277,6 +278,40 @@ def test_the_store_option_with_an_empty_value_is_refused_before_anything_is_read
         cli.main([*argv, "--known-hosts="])
     assert refused.value.code == 2
     assert "argument --known-hosts: needs a value" in capsys.readouterr().err
+
+
+def _known_hosts_args(*argv: str) -> argparse.Namespace:
+    return build_parser().parse_args([*argv, "--site", "d"] if argv[0] == "trust-host-keys" else list(argv))
+
+
+@pytest.mark.parametrize("argv", [["run"], ["trust-host-keys"]])
+@pytest.mark.parametrize("path", ['/tmp/a"b', "/tmp/a\x00b"])
+def test_an_explicit_store_path_ssh_cannot_quote_is_a_usage_error(
+    argv: list[str], path: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = _known_hosts_args(*argv, f"--known-hosts={path}")
+    with pytest.raises(SystemExit) as refused:
+        cli._known_hosts_path(args, {})
+    assert refused.value.code == 2
+    assert "argument --known-hosts: a path handed to ssh must not contain" in capsys.readouterr().err
+
+
+def test_a_relative_store_path_is_judged_by_the_directory_it_resolves_under(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    quoted = tmp_path / 'sta"te'
+    quoted.mkdir()
+    monkeypatch.chdir(quoted)
+    with pytest.raises(SystemExit) as refused:
+        cli._known_hosts_path(_known_hosts_args("run", "--known-hosts=known_hosts"), {})
+    assert refused.value.code == 2
+    assert "must not contain" in capsys.readouterr().err
+
+
+def test_a_default_store_under_a_quoted_state_directory_is_a_configuration_error(tmp_path: Path) -> None:
+    args = _known_hosts_args("run")
+    with pytest.raises(ConfigError, match="must not contain"):
+        cli._known_hosts_path(args, {"XDG_STATE_HOME": str(tmp_path / 'sta"te')})
 
 
 def test_a_run_given_a_global_option_builds_its_commands_from_it() -> None:

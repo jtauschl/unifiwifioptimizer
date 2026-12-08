@@ -1,7 +1,7 @@
 """The rule table: every rule passes on a matching WLAN, fails on a deviating one, reports INCOMPLETE when
 the controller did not send the setting, and is listed with a note where the profile gives no value or the
 WLAN's own state makes it moot. A second table pins the
-fixed controller mapping of the optional keys with values that differ from their neighbours."""
+fixed controller mapping of the optional keys with values that differ from their neighbors."""
 
 from dataclasses import replace
 from typing import Any
@@ -57,7 +57,7 @@ RADIUS_ROWS = ("radius_mac_format", "radius_empty_password", "nas_identifier", "
 # Settings no profile key covers: always listed with their value and a note.
 LISTED_ONLY = frozenset({"broadcasting_aps", "mac_filter", "radius_mac_auth", "blackout_schedule"})
 
-# A profile that sets every optional key, with neighbouring controller fields deliberately unequal so a
+# A profile that sets every optional key, with neighboring controller fields deliberately unequal so a
 # rule reading the wrong field cannot pass by accident.
 STRICT = replace(
     STANDARD,
@@ -260,7 +260,7 @@ def test_set_rules_accept_any_listed_value() -> None:
         assert results["security_protocol"].status is CheckStatus.PASSED and results["pmf"].status is CheckStatus.PASSED
 
 
-def test_rule_codes_are_unique_grouped_and_labelled() -> None:
+def test_rule_codes_are_unique_grouped_and_labeled() -> None:
     codes = [rule.code for rule in RULES]
     assert len(set(codes)) == len(codes) == len(RULE_BY_CODE) == 39
     assert all(rule.label and isinstance(rule.group, RuleGroup) for rule in RULES)
@@ -307,9 +307,9 @@ def test_a_text_setting_is_shown_with_the_word_of_the_controller_ui() -> None:
 
 def test_a_rule_with_an_applicability_test_must_say_why_it_can_fail_to_apply() -> None:
     with pytest.raises(ValueError, match="no reason"):
-        _bool_rule("x", "X", RuleGroup.BEHAVIOUR, lambda p: None, lambda w: None, "note", applies=lambda p, w: False)
+        _bool_rule("x", "X", RuleGroup.BEHAVIOR, lambda p: None, lambda w: None, "note", applies=lambda p, w: False)
     with pytest.raises(ValueError, match="no reason"):
-        _int_rule("x", "X", RuleGroup.BEHAVIOUR, lambda p: 1, lambda w: 1, applies=lambda p, w: False)
+        _int_rule("x", "X", RuleGroup.BEHAVIOR, lambda p: 1, lambda w: 1, applies=lambda p, w: False)
 
 
 def test_every_listed_rule_names_the_state_that_makes_it_moot() -> None:
@@ -325,7 +325,7 @@ def test_every_listed_rule_names_the_state_that_makes_it_moot() -> None:
 
 
 def test_a_moot_setting_is_not_applicable_even_when_the_profile_prescribes_nothing_for_it() -> None:
-    rule = _bool_rule("x", "X", RuleGroup.BEHAVIOUR, lambda p: None, lambda w: True, "note", lambda p, w: False, "moot")
+    rule = _bool_rule("x", "X", RuleGroup.BEHAVIOR, lambda p: None, lambda w: True, "note", lambda p, w: False, "moot")
     result = rule.evaluate(STANDARD, standard_wlan())
     assert result is not None and result.status is CheckStatus.NOT_APPLICABLE and result.detail == "moot"
 

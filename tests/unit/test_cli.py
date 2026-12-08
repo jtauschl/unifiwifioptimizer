@@ -28,7 +28,7 @@ def test_missing_subcommand_is_a_usage_error(capsys: pytest.CaptureFixture[str])
 
 def test_unknown_subcommand_is_a_usage_error() -> None:
     with pytest.raises(SystemExit) as exc_info:
-        main(["optimise-everything"])
+        main(["optimize-everything"])
     assert exc_info.value.code == ExitCode.USAGE
 
 

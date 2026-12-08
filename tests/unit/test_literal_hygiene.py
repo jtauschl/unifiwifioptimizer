@@ -49,7 +49,7 @@ SYNTHETIC_PREFIX = "02:00:00:00:"
 # Generic examples that name no device. Placeholders and the 0xdeadbeef pattern carry the locally administered bit or
 # are no vendor's; the f4:92:bf entries are made-up addresses of the anonymizer's own tests (a vendor prefix with a
 # counting suffix, not any device of this project). Keep this set small: a rule such as "any locally administered
-# address passes" would let real randomised client addresses through.
+# address passes" would let real randomized client addresses through.
 GENERIC = frozenset(
     {
         "aa:aa:aa:aa:aa:aa", "aa:aa:aa:aa:aa:ab", "aa:bb:cc:dd:ee:ff", "aa:bb:cc:dd:ee:01", "de:ad:be:ef:00:01",

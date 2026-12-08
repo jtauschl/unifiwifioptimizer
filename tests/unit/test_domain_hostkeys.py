@@ -46,12 +46,12 @@ def test_alias_fields_cannot_be_reassembled_into_a_colliding_triple(
     st.tuples(st.text(max_size=20), st.text(max_size=20), st.text(max_size=20)),
 )
 def test_distinct_triples_give_distinct_aliases(a: tuple[str, str, str], b: tuple[str, str, str]) -> None:
-    normalised_a = (a[0], a[1], a[2].lower())
-    normalised_b = (b[0], b[1], b[2].lower())
-    assert (host_key_alias(*a) == host_key_alias(*b)) == (normalised_a == normalised_b)
+    normalized_a = (a[0], a[1], a[2].lower())
+    normalized_b = (b[0], b[1], b[2].lower())
+    assert (host_key_alias(*a) == host_key_alias(*b)) == (normalized_a == normalized_b)
 
 
-def test_fingerprint_forms_normalise_to_one_comparable_value() -> None:
+def test_fingerprint_forms_normalize_to_one_comparable_value() -> None:
     digest = bytes(range(32))
     b64 = base64.b64encode(digest).decode()
     expected = HostKeyFingerprint(FingerprintAlgorithm.SHA256, digest)

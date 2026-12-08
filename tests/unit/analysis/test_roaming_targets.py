@@ -1,4 +1,4 @@
-"""Roaming Assistant targets per WLAN, plus the seam into the compliance check. The fixtures use TX_LO -73,
+"""Handoff Suggestions (802.11v) targets per WLAN, plus the seam into the compliance check. The fixtures use TX_LO -73,
 margin 5, floor -78, ceiling -67 and equal AP/client power: a 2.4-GHz-like corridor on 5 GHz and
 `client_tx_dbm` equal to the radios' effective power, so the uplink values equal the downlink values and
 every expected threshold can be derived by hand from those round numbers."""
@@ -76,9 +76,9 @@ def sightings(snapshot: SiteSnapshot, *pairs: tuple[str, str, int]) -> SiteScan:
 
 
 def target(
-    snapshot: SiteSnapshot, w: WlanConfig, neighbours: Mapping[str, frozenset[str]], scan: SiteScan
+    snapshot: SiteSnapshot, w: WlanConfig, neighbors: Mapping[str, frozenset[str]], scan: SiteScan
 ) -> WlanRoamingTarget | None:
-    matrix = build_matrix(snapshot, scan, neighbours, scan_skipped=False)
+    matrix = build_matrix(snapshot, scan, neighbors, scan_skipped=False)
     return roaming_target(w, snapshot, matrix, CORRIDOR, RF)
 
 
@@ -86,20 +86,20 @@ def target(
 
 
 def test_ssid_peer_filtering() -> None:
-    # AP-1 and AP-2 broadcast the WLAN; AP-3 is a neighbour of AP-1 but does not. Its weak sighting is ignored.
+    # AP-1 and AP-2 broadcast the WLAN; AP-3 is a neighbor of AP-1 but does not. Its weak sighting is ignored.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-3", "AP-1", -95), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Guest", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Guest", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.OK and result.threshold_dbm == -73
 
 
 def test_each_ap_uses_the_client_power_of_its_current_5g_block_before_wlan_aggregation() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
     snap = with_ap(snap, with_stats(ap_named(snap, "AP-2"), Band.GHZ_5, channel=100))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-1", "AP-2", -70), ("AP-2", "AP-1", -70))
-    matrix = build_matrix(snap, scan, neighbours, scan_skipped=False)
+    matrix = build_matrix(snap, scan, neighbors, scan_skipped=False)
     rf = RfSettings(client_tx_dbm=18, client_tx_dbm_5g_upper=20, roaming=TUNABLES)
     result = roaming_target(groups_wlan("Guest", "g1"), snap, matrix, CORRIDOR, rf)
     assert result is not None and result.status is WlanRoamingStatus.OK
@@ -112,9 +112,9 @@ def test_each_ap_uses_the_client_power_of_its_current_5g_block_before_wlan_aggre
 def test_asymmetric_direction() -> None:
     # A's signal at B is -70 (no cap for A); B's signal at A is -82 (caps B). B is the limiting AP.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -82))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.limiting == ("AP-2",)
     b = next(d for d in result.per_ap if d.ap == "AP-2")
     assert (b.weakest_peer, b.weakest_rssi_dbm, b.cap) == ("AP-1", -82, RoamingCap.FLOOR)
@@ -123,36 +123,36 @@ def test_asymmetric_direction() -> None:
 
 def test_tie_handling_floor_clamp() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
-    neighbours = {"AP-1": frozenset({"AP-3"}), "AP-2": frozenset({"AP-3"}), "AP-3": frozenset({"AP-1", "AP-2"})}
+    neighbors = {"AP-1": frozenset({"AP-3"}), "AP-2": frozenset({"AP-3"}), "AP-3": frozenset({"AP-1", "AP-2"})}
     scan = sightings(snap, ("AP-3", "AP-1", -95), ("AP-3", "AP-2", -95), ("AP-1", "AP-3", -70), ("AP-2", "AP-3", -70))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.limiting == ("AP-1", "AP-2") and result.threshold_dbm == -78
 
 
 def test_incomplete_no_relevant_neighbor() -> None:
-    # AP-3 broadcasts the WLAN but its only neighbour AP-4 does not.
+    # AP-3 broadcasts the WLAN but its only neighbor AP-4 does not.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
-    neighbours = {
+    neighbors = {
         "AP-1": frozenset({"AP-2"}),
         "AP-2": frozenset({"AP-1"}),
         "AP-3": frozenset({"AP-4"}),
         "AP-4": frozenset({"AP-3"}),
     }
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Guest", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Guest", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE and result.threshold_dbm is None
-    assert "AP-3 has no configured neighbour broadcasting this WLAN" in result.reasons
+    assert "AP-3 has no configured neighbor broadcasting this WLAN" in result.reasons
 
 
 def test_incomplete_missing_sighting() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     # AP-2 scanned and heard nothing of AP-1; AP-1 heard AP-2. Reciprocity substitutes AP-1 at AP-2 — so the
     # shell case needs the reverse direction missing too: AP-1's 5 GHz scan saw nothing of AP-2 either.
     scan = sightings(snap)
-    result = target(snap, groups_wlan("Guest", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Guest", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE
-    assert any(r.startswith("AP-1: no reading of neighbour AP-2 (") for r in result.reasons)
+    assert any(r.startswith("AP-1: no reading of neighbor AP-2 (") for r in result.reasons)
 
 
 def test_na_2g_only_wlan() -> None:
@@ -184,23 +184,23 @@ def test_missing_new_field_no_row() -> None:
 def test_incomplete_partial_missing_sighting() -> None:
     # AP-1 has two SSID peers: AP-2 sighted, AP-3 missed in both directions.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
-    neighbours = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE
-    assert any(r.startswith("AP-1: no reading of neighbour AP-3 (") for r in result.reasons)
+    assert any(r.startswith("AP-1: no reading of neighbor AP-3 (") for r in result.reasons)
 
 
 def test_a_reciprocity_value_counts_for_roaming_with_its_source_shown() -> None:
     # AP-3 heard AP-1 at -70 but AP-1's own scan failed: AP-3 at AP-1 is predicted by reciprocity (equal power).
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-3")))
-    neighbours = {"AP-1": frozenset({"AP-3"}), "AP-3": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-3"}), "AP-3": frozenset({"AP-1"})}
     passes = {
         "AP-3": [hears(snap, "AP-3", **{"AP-1": {Band.GHZ_5: -70}})],
         "AP-2": [scan_pass()],
         "AP-4": [scan_pass()],
     }
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, site_scan(snap, passes))
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, site_scan(snap, passes))
     assert result is not None and result.status is WlanRoamingStatus.OK
     ap3 = next(d for d in result.per_ap if d.ap == "AP-3")
     assert (ap3.source, ap3.weakest_rssi_dbm) == (ReadingSource.RECIPROCITY, -70)
@@ -214,9 +214,9 @@ def test_incomplete_unconfigured_broadcasting_ap() -> None:
             ApGroup(id="g1", name="g1", device_macs=frozenset({MACS["AP-1"], MACS["AP-2"], "de:ad:be:ef:00:01"})),
         ),
     )
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE
     assert any("de:ad:be:ef:00:01" in r for r in result.reasons)
 
@@ -244,9 +244,9 @@ def test_overlapping_groups_deduplicated() -> None:
 
 def test_incomplete_unknown_group_id() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Corp", "g1", "missing-group"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1", "missing-group"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE
     assert any("missing-group" in r for r in result.reasons) and result.threshold_dbm is None
 
@@ -254,9 +254,9 @@ def test_incomplete_unknown_group_id() -> None:
 def test_multi_site_tx_lo_isolation() -> None:
     # Two corridors, same sightings: each site aggregates to its own default.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     matrix = build_matrix(
-        snap, sightings(snap, ("AP-2", "AP-1", -60), ("AP-1", "AP-2", -60)), neighbours, scan_skipped=False
+        snap, sightings(snap, ("AP-2", "AP-1", -60), ("AP-1", "AP-2", -60)), neighbors, scan_skipped=False
     )
     w = groups_wlan("Corp", "g1")
     open_site = roaming_target(w, snap, matrix, Corridor(low=-72), RF)
@@ -307,15 +307,15 @@ def test_an_incomplete_target_leaves_an_expected_off_wlan_judged_on_the_switch_a
 
 
 def test_only_an_ok_target_carries_a_value_into_the_compliance_check() -> None:
-    # AP-3 broadcasts the WLAN without a configured neighbour: the target stays INCOMPLETE although AP-1 and
+    # AP-3 broadcasts the WLAN without a configured neighbor: the target stays INCOMPLETE although AP-1 and
     # AP-2 were evaluated, and an incomplete target hands the compliance check its reasons and no value.
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-1", "AP-2", -70), ("AP-2", "AP-1", -70))
-    incomplete = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    incomplete = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert incomplete is not None and incomplete.status is WlanRoamingStatus.INCOMPLETE
     assert [d.ap for d in incomplete.per_ap] == ["AP-1", "AP-2"] and incomplete.threshold_dbm is None
-    complete = target(with_groups(SNAP, ("g1", ("AP-1", "AP-2"))), groups_wlan("Corp", "g1"), neighbours, scan)
+    complete = target(with_groups(SNAP, ("g1", ("AP-1", "AP-2"))), groups_wlan("Corp", "g1"), neighbors, scan)
     assert complete is not None and complete.status is WlanRoamingStatus.OK and complete.threshold_dbm == -73
     handed = thresholds_for_compliance({"Partial": incomplete, "Complete": complete})
     assert handed["Complete"] == RoamingThreshold(status=WlanRoamingStatus.OK, dbm=-73, reasons=())
@@ -326,9 +326,9 @@ def test_only_an_ok_target_carries_a_value_into_the_compliance_check() -> None:
 
 def test_the_downlink_trigger_is_the_wlan_threshold_seen_from_each_access_point() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -82))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     # AP-1's own value is -73 (inside the corridor, default), AP-2's -78 (floor); the WLAN applies -78 to both.
     assert result is not None and result.threshold_dbm == -78 and result.limiting == ("AP-2",)
     assert [(d.ap, d.recommendation.downlink_dbm) for d in result.per_ap] == [("AP-1", -73), ("AP-2", -78)]
@@ -336,14 +336,14 @@ def test_the_downlink_trigger_is_the_wlan_threshold_seen_from_each_access_point(
     # At 22 dBm AP-1's uplink value is -73 - (22 - 15) = -80, now the WLAN minimum: AP-2's clients are let go 2 dB
     # below AP-2's own derived trigger, and AP-1 sees the threshold at -73 on the downlink again.
     strong = with_ap(snap, with_stats(ap_named(snap, "AP-1"), Band.GHZ_5, observed_tx_dbm=22))
-    result = target(strong, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(strong, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.threshold_dbm == -80 and result.limiting == ("AP-1",)
     assert result.derived_dbm is None
     assert downlink_trigger_for(result, "AP-1") == -73 and downlink_trigger_for(result, "AP-2") == -80
     assert downlink_trigger_for(result, "AP-9") is None and downlink_trigger_for(None, "AP-1") is None
     # An incomplete target has no threshold the controller could apply, so no trigger either.
     three = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
-    incomplete = target(three, groups_wlan("Corp", "g1"), neighbours, scan)
+    incomplete = target(three, groups_wlan("Corp", "g1"), neighbors, scan)
     assert incomplete is not None and incomplete.status is WlanRoamingStatus.INCOMPLETE and incomplete.per_ap
     assert downlink_trigger_for(incomplete, "AP-1") is None
 
@@ -351,19 +351,19 @@ def test_the_downlink_trigger_is_the_wlan_threshold_seen_from_each_access_point(
 def test_an_offline_broadcasting_access_point_is_skipped_not_incomplete() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2", "AP-3")))
     snap = with_ap(snap, replace(ap_named(snap, "AP-3"), state_code=0))
-    neighbours = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2", "AP-3"}), "AP-2": frozenset({"AP-1"}), "AP-3": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.OK and result.limiting == ("AP-1", "AP-2")
 
 
 def test_a_derived_value_below_what_the_controller_accepts_is_raised_to_the_limit() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -82))
     # At 23 dBm AP-1's uplink value is -73 - (23 - 15) = -81, one dB below the lowest value the controller takes.
     strong = with_ap(snap, with_stats(ap_named(snap, "AP-1"), Band.GHZ_5, observed_tx_dbm=23))
-    result = target(strong, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(strong, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.OK
     assert (result.threshold_dbm, result.derived_dbm, result.limiting) == (-80, -81, ("AP-1",))
     assert [(d.ap, d.recommendation.uplink_dbm) for d in result.per_ap] == [("AP-1", -81), ("AP-2", -78)]
@@ -378,10 +378,10 @@ def test_a_derived_value_below_what_the_controller_accepts_is_raised_to_the_limi
 
 def test_a_derived_value_exactly_at_the_limit_is_not_reported_as_raised() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -82))
     at_limit = with_ap(snap, with_stats(ap_named(snap, "AP-1"), Band.GHZ_5, observed_tx_dbm=22))
-    result = target(at_limit, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(at_limit, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and (result.threshold_dbm, result.derived_dbm) == (-80, None)
 
 
@@ -392,9 +392,9 @@ def test_a_derived_value_above_what_the_controller_accepts_is_lowered_to_the_lim
         client_tx_dbm=EQUAL_POWER, roaming=RoamingTunables(offset_db=0, margin_db=5, floor_dbm=-58, ceiling_dbm=-55)
     )
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    matrix = build_matrix(snap, scan, neighbours, scan_skipped=False)
+    matrix = build_matrix(snap, scan, neighbors, scan_skipped=False)
     result = roaming_target(groups_wlan("Corp", "g1"), snap, matrix, CORRIDOR, rf)
     assert result is not None and result.status is WlanRoamingStatus.OK
     assert (result.threshold_dbm, result.derived_dbm) == (-60, -58)
@@ -407,9 +407,9 @@ def test_a_derived_value_above_what_the_controller_accepts_is_lowered_to_the_lim
 
 def test_a_threshold_not_below_minus_70_is_above_ubiquitis_guidance() -> None:
     snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
     scan = sightings(snap, ("AP-2", "AP-1", -70), ("AP-1", "AP-2", -70))
-    result = target(snap, groups_wlan("Corp", "g1"), neighbours, scan)
+    result = target(snap, groups_wlan("Corp", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.OK
     assert [threshold_above_guidance(replace(result, threshold_dbm=value)) for value in (-71, -70, -69, -60)] == [
         False,

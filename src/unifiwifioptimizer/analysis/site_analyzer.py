@@ -1,7 +1,7 @@
-"""One site, analysed: the snapshot and the scans become a `SiteReport`.
+"""One site, analyzed: the snapshot and the scans become a `SiteReport`.
 
 Pure orchestration over the other analysis modules. Access points come in the operator's configuration
-order (every name of a neighbour pair, then the rest of the site); an offline access point gets one line
+order (every name of a neighbor pair, then the rest of the site); an offline access point gets one line
 and no bands; the scan-status findings per band and the reasons a report is partial are derived here.
 """
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 
 from unifiwifioptimizer.analysis.airtime import airtime_of
 from unifiwifioptimizer.analysis.channel_plan import extended_channel_plan
-from unifiwifioptimizer.analysis.channels import ChannelAnalysis, analyse_channels, foreign_networks, geometry_of
+from unifiwifioptimizer.analysis.channels import ChannelAnalysis, analyze_channels, foreign_networks, geometry_of
 from unifiwifioptimizer.analysis.clients import clients_of, unassignable, unassignable_finding
 from unifiwifioptimizer.analysis.deferral import apply_deferrals
 from unifiwifioptimizer.analysis.groups import group_reports
@@ -25,13 +25,13 @@ from unifiwifioptimizer.analysis.minrssi import (
 )
 from unifiwifioptimizer.analysis.neighbors import (
     EVALUATED_BANDS,
-    NeighbourMatrix,
+    NeighborMatrix,
     PeerReading,
     asymmetric_pairs,
     build_matrix,
-    notable_receiver_offset,
+    notable_receiver_diff,
     reduce_band_passes,
-    symmetric_neighbours,
+    symmetric_neighbors,
 )
 from unifiwifioptimizer.analysis.phy_power import serving_table
 from unifiwifioptimizer.analysis.roaming_targets import (
@@ -41,9 +41,9 @@ from unifiwifioptimizer.analysis.roaming_targets import (
     threshold_above_guidance,
     thresholds_for_compliance,
 )
-from unifiwifioptimizer.analysis.txpower import BandTxResult, analyse_band_tx, apply_mesh_guard, band_floor_wording
+from unifiwifioptimizer.analysis.txpower import BandTxResult, analyze_band_tx, apply_mesh_guard, band_floor_wording
 from unifiwifioptimizer.compliance.engine import evaluate_site
-from unifiwifioptimizer.domain.analysis import BandTxOutcome, MaxReason, NeighbourMarker, PartialReason
+from unifiwifioptimizer.domain.analysis import BandTxOutcome, MaxReason, NeighborMarker, PartialReason
 from unifiwifioptimizer.domain.models import AccessPoint, Band, DeviceState, Mac, SiteSnapshot, WlanConfig
 from unifiwifioptimizer.domain.report import (
     AirtimeReport,
@@ -54,7 +54,7 @@ from unifiwifioptimizer.domain.report import (
     EnvironmentSummary,
     Finding,
     ForeignReport,
-    NeighbourRow,
+    NeighborRow,
     Recommendation,
     RfSummary,
     RoamingApDetail,
@@ -98,10 +98,10 @@ def _finding(
     return Finding(severity=severity, code=code, message=message, subject=subject, band=band, peers=tuple(peers))
 
 
-def ap_order(neighbours: Mapping[str, Iterable[str]], snapshot: SiteSnapshot) -> list[str]:
+def ap_order(neighbors: Mapping[str, Iterable[str]], snapshot: SiteSnapshot) -> list[str]:
     """Configured names in configuration order (every name of a pair), then the site's other access points."""
     names: list[str] = []
-    for lister, peers in neighbours.items():
+    for lister, peers in neighbors.items():
         for name in (lister, *sorted(peers)):
             if name not in names:
                 names.append(name)
@@ -180,16 +180,16 @@ def _tx_summary(result: BandTxResult, antenna_gain_dbi: int | None) -> TxSummary
     )
 
 
-def _rows(cells: tuple[PeerReading, ...], markers: Mapping[str, NeighbourMarker]) -> tuple[NeighbourRow, ...]:
+def _rows(cells: tuple[PeerReading, ...], markers: Mapping[str, NeighborMarker]) -> tuple[NeighborRow, ...]:
     return tuple(
-        NeighbourRow(
+        NeighborRow(
             peer=c.peer,
             rssi_dbm=c.rssi_dbm,
             source=c.source,
             samples=c.samples,
             reason=c.reason,
             marker=markers.get(c.peer),
-            receiver_offset_db=c.receiver_offset_db,
+            receiver_diff_db=c.receiver_diff_db,
         )
         for c in cells
     )
@@ -199,10 +199,10 @@ def _rows(cells: tuple[PeerReading, ...], markers: Mapping[str, NeighbourMarker]
 # controller time, leaves the 5 GHz client-interface scan empty, and a restart restored it (docs/ALGORITHM.md §2).
 QUICK_SCAN_MODEL = "UAL6"
 QUICK_SCAN_FIRMWARES = (["6", "7", "31"], ["6", "7", "57"], ["6", "7", "58"])
-# What a band without a usable own scan takes away: this radio's readings of its neighbours (a neighbour's cell for
-# this radio that the neighbour missed loses its reciprocity substitute) and its channel evidence. A verdict that rests
-# on a neighbour's measurement of this radio stands.
-EMPTY_SCAN_LOSS = "its readings of its neighbours and its channel evidence are missing"
+# What a band without a usable own scan takes away: this radio's readings of its neighbors (a neighbor's cell for
+# this radio that the neighbor missed loses its reciprocity substitute) and its channel evidence. A verdict that rests
+# on a neighbor's measurement of this radio stands.
+EMPTY_SCAN_LOSS = "its readings of its neighbors and its channel evidence are missing"
 
 
 def _empty_band_message(ap: AccessPoint, band: Band) -> str:
@@ -355,7 +355,7 @@ def _band_report(
     inp: SiteAnalysisInput,
     scan: SiteScan | None,
     skipped: bool,
-    matrix: NeighbourMatrix,
+    matrix: NeighborMatrix,
     corridor: Corridor,
     channels: ChannelAnalysis,
     targets: Mapping[str, WlanRoamingTarget],
@@ -371,7 +371,7 @@ def _band_report(
         if scan is None
         else serving_table(scan.scan_of(ap.mac), band, stats.channel if stats is not None else None)
     )
-    tx = analyse_band_tx(ap, band, cells, corridor, skipped, table)
+    tx = analyze_band_tx(ap, band, cells, corridor, skipped, table)
     if ap.name in roles.children or ap.name in roles.parents:
         tx = apply_mesh_guard(ap, band, tx)
     findings: list[Finding] = list(tx.findings)
@@ -379,14 +379,14 @@ def _band_report(
     for cell in cells:
         # One pair, one line: the first access point of the pair in report order carries it.
         pair = (frozenset({ap.name, cell.peer}), band)
-        if notable_receiver_offset(cell) and cell.receiver_offset_db is not None and pair not in offsets_reported:
+        if notable_receiver_diff(cell) and cell.receiver_diff_db is not None and pair not in offsets_reported:
             offsets_reported.add(pair)
             findings.append(
                 _finding(
                     Severity.INFO,
-                    "receiver_offset",
+                    "receiver_diff",
                     ap.name,
-                    f"{ap.name} and {cell.peer} disagree by {cell.receiver_offset_db} dB after the power "
+                    f"{ap.name} and {cell.peer} disagree by {cell.receiver_diff_db} dB after the power "
                     "difference; one receiver reads the other's beacons systematically off",
                     band,
                     (cell.peer,),
@@ -416,7 +416,7 @@ def _band_report(
         ap,
         band,
         configured=configured,
-        has_neighbours=bool(cells),
+        has_neighbors=bool(cells),
         coverage_gap=tx.coverage_gap,
         floor_wording=band_floor_wording(band),
     )
@@ -448,12 +448,12 @@ def _band_report(
         tx=_tx_summary(tx, _antenna_gain(ap, band)),
         outcome=tx.outcome,
         weakest_dbm=tx.weakest_dbm,
-        neighbours=_rows(cells, tx.markers),
+        neighbors=_rows(cells, tx.markers),
         findings=tuple(findings),
         recommendations=tuple(recommendations),
         min_rssi=min_rssi_state(ap, band),
         airtime=AirtimeReport(
-            utilisation_pct=airtime.utilisation_pct,
+            utilization_pct=airtime.utilization_pct,
             self_rx_pct=airtime.self_rx_pct,
             self_tx_pct=airtime.self_tx_pct,
             tx_retries_pct=airtime.tx_retries_pct,
@@ -496,7 +496,7 @@ def _without_shared_names(
 
 
 def _shared_name_text(macs: Sequence[str]) -> str:
-    return f"{len(macs)} access points share this name ({listed(macs)}); none of them is analysed — rename them"
+    return f"{len(macs)} access points share this name ({listed(macs)}); none of them is analyzed — rename them"
 
 
 def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
@@ -505,10 +505,10 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
     snapshot, shared_names = _without_shared_names(inp.snapshot, partial, site_findings)
     scan, scan_state = _scan_of(inp.scan)
     skipped = scan_state is ScanState.SKIPPED
-    adjacency = symmetric_neighbours(inp.neighbours)
-    matrix = build_matrix(snapshot, scan, inp.neighbours, skipped)
+    adjacency = symmetric_neighbors(inp.neighbors)
+    matrix = build_matrix(snapshot, scan, inp.neighbors, skipped)
     corridors = {band: corridor_for(band, inp.environment, inp.rf.cell_edge) for band in EVALUATED_BANDS}
-    channels = analyse_channels(snapshot, scan, inp.neighbours, snapshot.settings.channel_ai)
+    channels = analyze_channels(snapshot, scan, inp.neighbors, snapshot.settings.channel_ai)
     targets = roaming_targets(snapshot, matrix, corridors[Band.GHZ_5], inp.rf)
     compliance = _with_networks(
         evaluate_site(
@@ -530,17 +530,17 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
                 Severity.INFO,
                 "scan_skipped",
                 snapshot.site.id,
-                "neighbour scans skipped; every scan-dependent block is left out",
+                "neighbor scans skipped; every scan-dependent block is left out",
             )
         )
     site_findings.extend(f for f in channels.findings if f.subject == snapshot.site.id)
-    for lister, peer in asymmetric_pairs(inp.neighbours):
+    for lister, peer in asymmetric_pairs(inp.neighbors):
         if lister not in aps_by_name or peer not in aps_by_name:
             continue
         site_findings.append(
             _finding(
-                Severity.ADVISORY, "neighbours_asymmetric", lister,
-                f"lists {peer} as a neighbour, which does not list it back; both directions are evaluated",
+                Severity.ADVISORY, "neighbors_asymmetric", lister,
+                f"lists {peer} as a neighbor, which does not list it back; both directions are evaluated",
                 None, (peer,),
             )
         )  # fmt: skip
@@ -549,7 +549,7 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
         partial.append(PartialReason.AP_UNPARSABLE)
         site_findings.append(_finding(Severity.WARNING, "ap_unparsable", label, f"not usable: {device.reason}"))
     unknown_names: list[str] = []
-    for name in ap_order(inp.neighbours, snapshot):
+    for name in ap_order(inp.neighbors, snapshot):
         if name in aps_by_name or name in unparsable_names or name in shared_names:
             continue
         unknown_names.append(name)
@@ -571,7 +571,7 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
         scan_findings_by_ap.setdefault(finding.subject, []).append(finding)
     ap_reports: list[ApReport] = []
     offsets_reported: set[tuple[frozenset[str], Band]] = set()
-    for name in ap_order(inp.neighbours, snapshot):
+    for name in ap_order(inp.neighbors, snapshot):
         if name not in aps_by_name:
             continue
         ap = aps_by_name[name]
@@ -585,7 +585,7 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
             ap_findings.append(_finding(Severity.INFO, "ap_state", name, f"controller device state {ap.state_code}"))
         if not configured:
             ap_findings.append(
-                _finding(Severity.INFO, "ap_not_configured", name, "not listed under neighbors; no neighbour analysis")
+                _finding(Severity.INFO, "ap_not_configured", name, "not listed under neighbors; no neighbor analysis")
             )
         if name in roles.unresolved_children:
             ap_findings.append(
@@ -639,9 +639,7 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
     )
     offline_macs = {ap.mac for ap in snapshot.access_points if ap.offline}
     problems = tuple(p for p in snapshot.problems if not (p.device_mac in offline_macs and STATS_PATH_MARKER in p.path))
-    plan = (
-        extended_channel_plan(inp.snapshot, scan, inp.neighbours, inp.rf.plan_search_budget) if inp.extended else None
-    )
+    plan = extended_channel_plan(inp.snapshot, scan, inp.neighbors, inp.rf.plan_search_budget) if inp.extended else None
     deferred = apply_deferrals(
         ap_reports, compliance, {t.wlan: t.broadcasting for t in targets.values()}, wants_handoff, plan
     )
@@ -656,6 +654,7 @@ def analyze_site(inp: SiteAnalysisInput) -> SiteReport:
         site_id=snapshot.site.id,
         site_name=snapshot.site.description,
         captured_at=snapshot.captured_at,
+        tool_version=inp.tool_version,
         environment=EnvironmentSummary(preset=model.preset, exponent=model.exponent, delta_db=round(model.delta_db, 2)),
         rf=RfSummary(
             cell_edge_dbm=rf.cell_edge.dbm,

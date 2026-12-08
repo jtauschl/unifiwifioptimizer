@@ -28,7 +28,7 @@ def outcome(failures: dict[ScanFailureKind, int], *, site: str = "default", veri
 
 
 def lines(*outcomes: SiteOutcome, gate_ran: bool = False, commands: PrintedCommands = PLAIN) -> list[str]:
-    return cli.host_key_exit_lines(RunResult(reports=(), outcomes=outcomes, host_key_gate_ran=gate_ran), commands)
+    return cli.exit_lines(RunResult(reports=(), outcomes=outcomes, host_key_gate_ran=gate_ran), commands)
 
 
 def test_unknown_keys_name_the_step_and_the_terminal_alternative_when_the_gate_did_not_run() -> None:

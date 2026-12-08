@@ -1,4 +1,4 @@
-"""What one access point reports when asked to look around: per-band neighbour readings, nothing more.
+"""What one access point reports when asked to look around: per-band neighbor readings, nothing more.
 
 A reading carries a BSSID, an RSSI and, when the radio reported it, the frequency; SSIDs are kept only
 so the report can name foreign networks in aggregate. Nothing here identifies a client.
@@ -32,7 +32,7 @@ class BandScanStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ScanReading:
-    """One neighbour as seen from one access point; `frequency_mhz` is None when the radio did not report it
+    """One neighbor as seen from one access point; `frequency_mhz` is None when the radio did not report it
     and `ssid` when it was absent or longer than a WLAN allows."""
 
     bssid: Mac
@@ -251,12 +251,12 @@ class SiteScan:
 
 @dataclass(frozen=True, slots=True)
 class ScanSkipped:
-    """The site has neighbour pairs, and the run was told not to scan (`--no-scan`)."""
+    """The site has neighbor pairs, and the run was told not to scan (`--no-scan`)."""
 
 
 @dataclass(frozen=True, slots=True)
 class NoScanConfigured:
-    """The site has no neighbour pair, so no scan is configured for it."""
+    """The site has no neighbor pair, so no scan is configured for it."""
 
 
 ScanInput = SiteScan | ScanSkipped | NoScanConfigured

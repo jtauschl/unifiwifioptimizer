@@ -1,4 +1,4 @@
-"""The vocabulary the analysis speaks and the report carries: outcome classes, the reasons a neighbour
+"""The vocabulary the analysis speaks and the report carries: outcome classes, the reasons a neighbor
 reading can be missing, where a reading came from, why a run is partial, and how a roaming threshold was
 capped. These live in the domain so the report model can name them without importing the layers that
 compute them (the report is data; `rf` and `analysis` import this module, never the other way round)."""
@@ -22,7 +22,7 @@ class ReadingSource(StrEnum):
 
 
 class MissingReason(StrEnum):
-    """Why a neighbour cell has no reading, in priority order from the most to the least fundamental."""
+    """Why a neighbor cell has no reading, in priority order from the most to the least fundamental."""
 
     SCAN_SKIPPED = "scan_skipped"
     SELF_OFFLINE = "self_offline"
@@ -50,10 +50,10 @@ class BandTxOutcome(StrEnum):
     DFS_WAIT = "dfs_wait"
     # Row 4: the controller's power values are missing or outside the radio's range.
     NOT_EVALUABLE = "not_evaluable"
-    # Row 5: no configured neighbour has a radio on this band.
+    # Row 5: no configured neighbor has a radio on this band.
     NO_PEERS = "no_peers"
-    # Row 7: configured neighbours exist, none of them could be evaluated.
-    NO_EVALUABLE_NEIGHBOUR = "no_evaluable_neighbour"
+    # Row 7: configured neighbors exist, none of them could be evaluated.
+    NO_EVALUABLE_NEIGHBOR = "no_evaluable_neighbor"
     NO_SIGHTING = "no_sighting"
     IN_CORRIDOR = "in_corridor"
     IN_CORRIDOR_PARTIAL = "in_corridor_partial"
@@ -76,7 +76,7 @@ _WITHOUT_RECOMMENDATION = frozenset(
         BandTxOutcome.DFS_WAIT,
         BandTxOutcome.NOT_EVALUABLE,
         BandTxOutcome.NO_PEERS,
-        BandTxOutcome.NO_EVALUABLE_NEIGHBOUR,
+        BandTxOutcome.NO_EVALUABLE_NEIGHBOR,
     }
 )
 
@@ -92,9 +92,13 @@ class PartialReason(StrEnum):
     INTERFACE_DOWN = "interface_down"
     AP_NAME_DUPLICATE = "ap_name_duplicate"
 
+    @property
+    def words(self) -> str:
+        return self.value.replace("_", " ")
+
 
 class WlanRoamingStatus(StrEnum):
-    """Whether a WLAN's Roaming Assistant threshold could be derived."""
+    """Whether a WLAN's Handoff Suggestions (802.11v) threshold could be derived."""
 
     OK = "ok"
     INCOMPLETE = "incomplete"
@@ -102,12 +106,12 @@ class WlanRoamingStatus(StrEnum):
     NOT_APPLICABLE_NO_5G = "not_applicable_no_5g"
 
 
-class NeighbourMarker(StrEnum):
-    """How a neighbour's reading relates to the corridor after the recommended change."""
+class NeighborMarker(StrEnum):
+    """How a neighbor's reading relates to the corridor after the recommended change."""
 
-    # Below the corridor before the change, inside it after.
+    # Below the corridor before the change, at its lower edge or above after (the weakest neighbor sets the change).
     BELOW_FIXED = "below_fixed"
-    # Below the corridor even after the change: a coverage gap towards this neighbour.
+    # Below the corridor even after the change: a coverage gap towards this neighbor.
     BELOW_UNFIXABLE = "below_unfixable"
     # Above the corridor even at the radio minimum: only placement or a disabled band helps.
     ABOVE_UNFIXABLE = "above_unfixable"
@@ -122,12 +126,12 @@ class MissDirection(StrEnum):
 
 
 class RoamingCap(StrEnum):
-    """How the weakest neighbour bounded a Roaming Assistant threshold."""
+    """How the weakest neighbor bounded a Handoff Suggestions (802.11v) threshold."""
 
     NONE = "none"
-    # The weakest neighbour minus the margin pulled the threshold below the default, at or above the floor.
+    # The weakest neighbor minus the margin pulled the threshold below the default, at or above the floor.
     MARGIN = "capped_by_margin"
-    # The weakest neighbour minus the margin fell below the floor and was clamped to it.
+    # The weakest neighbor minus the margin fell below the floor and was clamped to it.
     FLOOR = "capped_by_floor"
 
 

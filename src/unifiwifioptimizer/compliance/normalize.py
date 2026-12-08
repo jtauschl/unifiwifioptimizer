@@ -1,7 +1,7 @@
 """Controller field combinations turned into the vocabulary the profiles use.
 
-Three outcomes are kept apart: the recognised value, `None` when the controller did not send what the
-derivation needs (a check reports `INCOMPLETE`), and `Unrecognised` when it sent a combination the tool has
+Three outcomes are kept apart: the recognized value, `None` when the controller did not send what the
+derivation needs (a check reports `INCOMPLETE`), and `Unrecognized` when it sent a combination the tool has
 no name for (a check reports `FAILED` and shows the raw combination) — a WPA/TKIP WLAN is a deviation, not
 missing data."""
 
@@ -16,13 +16,13 @@ OPEN_SECURITY = "open"
 
 
 @dataclass(frozen=True, slots=True)
-class Unrecognised:
+class Unrecognized:
     """A controller combination outside the known vocabulary, kept verbatim for the report."""
 
     text: str
 
 
-def security_protocol(wlan: WlanConfig) -> SecurityProtocol | Unrecognised | None:
+def security_protocol(wlan: WlanConfig) -> SecurityProtocol | Unrecognized | None:
     """The UI's protocol name for the WLAN's `security`/`wpa_mode`/`wpa3_*` combination.
 
     `wpa3_transition` is only meaningful next to `wpa3_support`; an absent flag counts as off, because the
@@ -50,10 +50,10 @@ def security_protocol(wlan: WlanConfig) -> SecurityProtocol | Unrecognised | Non
             return SecurityProtocol.WPA3
         if wlan.wpa_mode == "wpa2":
             return SecurityProtocol.WPA2
-    return Unrecognised(f"{security}/{wlan.wpa_mode or '-'}")
+    return Unrecognized(f"{security}/{wlan.wpa_mode or '-'}")
 
 
-def pmf_mode(wlan: WlanConfig) -> PmfMode | Unrecognised | None:
+def pmf_mode(wlan: WlanConfig) -> PmfMode | Unrecognized | None:
     match wlan.pmf_mode:
         case None:
             return None
@@ -64,10 +64,10 @@ def pmf_mode(wlan: WlanConfig) -> PmfMode | Unrecognised | None:
         case "disabled":
             return PmfMode.DISABLED
         case other:
-            return Unrecognised(other)
+            return Unrecognized(other)
 
 
-def minrate_mode(wlan: WlanConfig) -> MinRateMode | Unrecognised | None:
+def minrate_mode(wlan: WlanConfig) -> MinRateMode | Unrecognized | None:
     match wlan.minrate_setting_preference:
         case None:
             return None
@@ -76,10 +76,10 @@ def minrate_mode(wlan: WlanConfig) -> MinRateMode | Unrecognised | None:
         case "manual":
             return MinRateMode.MANUAL
         case other:
-            return Unrecognised(other)
+            return Unrecognized(other)
 
 
-def dtim_mode(wlan: WlanConfig) -> DtimMode | Unrecognised | None:
+def dtim_mode(wlan: WlanConfig) -> DtimMode | Unrecognized | None:
     match wlan.dtim_mode:
         case None:
             return None
@@ -88,7 +88,7 @@ def dtim_mode(wlan: WlanConfig) -> DtimMode | Unrecognised | None:
         case "custom":
             return DtimMode.CUSTOM
         case other:
-            return Unrecognised(other)
+            return Unrecognized(other)
 
 
 def rate_label(kbps: int) -> str:

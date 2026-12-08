@@ -76,7 +76,7 @@ def _split_call(arguments: list[str]) -> tuple[str | None, list[str], list[str]]
             index += 1
         elif argument.startswith("-"):
             if argument not in _FLAGS:
-                problems.append(f"unrecognised flag {argument}")
+                problems.append(f"unrecognized flag {argument}")
         elif subcommand is None:
             subcommand = argument
         else:
@@ -192,7 +192,7 @@ def test_pinned_or_unrelated_instructions_pass(line: str) -> None:
         ("RUN apk add dropbear=$VERSION", "not an exact version"),
         ("RUN apt-get install -y 'openssh-client=1:8.4*'", "not an exact version"),
         ("RUN apt-get install -y 'openssh-client=1:8.4p1-?'", "not an exact version"),
-        ("RUN apk add --virtual build-deps gcc=14.2.0-r6", "unrecognised flag --virtual"),
+        ("RUN apk add --virtual build-deps gcc=14.2.0-r6", "unrecognized flag --virtual"),
         ("RUN apt install -y curl", "not an exact version: curl"),
         ("RUN true && apk add --no-cache dropbear", "not an exact version: dropbear"),
         ("RUN apk --no-cache add dropbear", "not an exact version: dropbear"),
@@ -201,7 +201,7 @@ def test_pinned_or_unrelated_instructions_pass(line: str) -> None:
         ("RUN apt-get -qq install openssh-client", "not an exact version: openssh-client"),
         ("RUN apt-get -o Acquire::Check-Valid-Until=false install -y openssh-client", "openssh-client"),
         ("RUN apt-get -o Dpkg::Options::=--force-confold install -y openssh-client", "openssh-client"),
-        ("RUN apk --frobnicate add dropbear=2025.88-r1", "unrecognised flag --frobnicate"),
+        ("RUN apk --frobnicate add dropbear=2025.88-r1", "unrecognized flag --frobnicate"),
         (
             "RUN apk add --no-cache dropbear=2025.88-r1 >/dev/null openssh-server",
             "not an exact version: openssh-server",

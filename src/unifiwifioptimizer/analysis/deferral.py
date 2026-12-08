@@ -1,6 +1,7 @@
 """Advice that rests on a setting another recommendation changes first is marked, not dropped: after a channel
-move or a transmit-power change the effective power, the neighbour readings and with them Minimum RSSI and the
-Roaming Assistant threshold are stale (docs/ALGORITHM.md §7 and §8). The renderers and the JSON read the mark."""
+move or a transmit-power change the effective power, the neighbor readings and with them Minimum RSSI and the
+Handoff Suggestions (802.11v) threshold are stale (docs/ALGORITHM.md §7 and §8). The renderers and the JSON read
+the mark."""
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace

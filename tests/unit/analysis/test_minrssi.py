@@ -114,7 +114,7 @@ def test_the_ordering_advisory_judges_a_min_rssi_moved_into_the_controller_range
 
 
 def _alternative(ap, band: Band, **facts):  # type: ignore[no-untyped-def]
-    values = {"configured": True, "has_neighbours": True, "coverage_gap": False, "floor_wording": "the cell edge"}
+    values = {"configured": True, "has_neighbors": True, "coverage_gap": False, "floor_wording": "the cell edge"}
     return min_rssi_without_alternative(ap, band, **{**values, **facts})
 
 
@@ -123,14 +123,14 @@ def _enabled(band: Band):  # type: ignore[no-untyped-def]
 
 
 @pytest.mark.parametrize("band", [Band.GHZ_2, Band.GHZ_5])
-def test_an_enabled_min_rssi_without_a_configured_neighbour_gets_the_advisory(band: Band) -> None:
-    finding = _alternative(_enabled(band), band, has_neighbours=False)
+def test_an_enabled_min_rssi_without_a_configured_neighbor_gets_the_advisory(band: Band) -> None:
+    finding = _alternative(_enabled(band), band, has_neighbors=False)
     assert (
         finding is not None and finding.code == "min_rssi_without_alternative" and finding.severity is Severity.ADVISORY
     )
     assert finding.band is band and finding.subject == "AP-3"
     assert finding.message == (
-        "Minimum RSSI is enabled on this radio and no neighbour is configured on this band: the access point "
+        "Minimum RSSI is enabled on this radio and no neighbor is configured on this band: the access point "
         "disconnects a client below the threshold and leaves it to the client to find another access point"
     )
 
@@ -139,16 +139,16 @@ def test_an_enabled_min_rssi_without_a_configured_neighbour_gets_the_advisory(ba
 def test_a_structural_coverage_gap_gets_the_advisory_on_both_bands_with_the_band_floor(band: Band, floor: str) -> None:
     finding = _alternative(_enabled(band), band, coverage_gap=True, floor_wording=floor)
     assert finding is not None
-    assert f"the weakest neighbour stays below {floor} even at the effective maximum" in finding.message
+    assert f"the weakest neighbor stays below {floor} even at the effective maximum" in finding.message
 
 
 def test_the_advisory_stays_silent_where_there_is_an_alternative_or_nothing_to_warn_about() -> None:
     enabled = _enabled(Band.GHZ_5)
     assert _alternative(enabled, Band.GHZ_5) is None
     disabled = ap_named(SNAP, "AP-3")
-    assert _alternative(disabled, Band.GHZ_5, has_neighbours=False, coverage_gap=True) is None
-    assert _alternative(enabled, Band.GHZ_5, configured=False, has_neighbours=False, coverage_gap=True) is None
+    assert _alternative(disabled, Band.GHZ_5, has_neighbors=False, coverage_gap=True) is None
+    assert _alternative(enabled, Band.GHZ_5, configured=False, has_neighbors=False, coverage_gap=True) is None
     switched_off = with_radio(enabled, Band.GHZ_5, min_rssi_enabled=False)
-    assert _alternative(switched_off, Band.GHZ_5, has_neighbours=False) is None
+    assert _alternative(switched_off, Band.GHZ_5, has_neighbors=False) is None
     no_radio = replace(enabled, radios=tuple(r for r in enabled.radios if r.band is not Band.GHZ_5))
-    assert _alternative(no_radio, Band.GHZ_5, has_neighbours=False) is None
+    assert _alternative(no_radio, Band.GHZ_5, has_neighbors=False) is None

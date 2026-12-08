@@ -10,7 +10,7 @@ from unifiwifioptimizer.analysis.neighbors import (
     BandUsage,
     measured,
     reduce_band_passes,
-    symmetric_neighbours,
+    symmetric_neighbors,
 )
 from unifiwifioptimizer.analysis.phy_power import serving_table
 from unifiwifioptimizer.domain.models import DFS_WAIT_STATE, SETTINGS_ENDPOINT, Band, Radio, SiteSnapshot, TxPowerMode
@@ -90,11 +90,11 @@ def _band(
     band: Band,
     snapshot: SiteSnapshot,
     scan: SiteScan | None,
-    neighbours: Mapping[str, frozenset[str]],
+    neighbors: Mapping[str, frozenset[str]],
     search_budget: int,
 ) -> BandChannelPlan:
     if scan is None:
-        return _unavailable(band, "neighbour scan was not run")
+        return _unavailable(band, "neighbor scan was not run")
     if snapshot.unparsable_devices:
         return _unavailable(band, "one or more access points could not be parsed")
     names = {ap.name for ap in snapshot.access_points}
@@ -107,12 +107,12 @@ def _band(
         return _unavailable(band, "fewer than two online radios participate")
     if len(aps) > RADIO_LIMIT:
         return _unavailable(band, "site exceeds the bounded planner size")
-    adjacency = symmetric_neighbours(neighbours)
+    adjacency = symmetric_neighbors(neighbors)
     if adjacency.keys() - names or scan.unknown_names:
         return _unavailable(band, "a configured access point is absent from the controller snapshot")
     offline = tuple(sorted(ap.name for ap in snapshot.access_points if ap.offline and ap.radio(band)))
     if any(adjacency.get(name, frozenset()) & {ap.name for ap in aps} for name in offline):
-        return _unavailable(band, "a configured neighbour of a participating access point is offline")
+        return _unavailable(band, "a configured neighbor of a participating access point is offline")
     if any(problem.endpoint == SETTINGS_ENDPOINT for problem in snapshot.problems):
         return _unavailable(band, "the controller settings could not be read completely, Channel AI state is uncertain")
     channel_ai = snapshot.settings.channel_ai
@@ -213,7 +213,7 @@ def _band(
             b_at_a, _ = measured(b, a, band, usages[a.name], bssids)
             if a_at_b is None and b_at_a is None:
                 if b.name in adjacency.get(a.name, frozenset()):
-                    return _unavailable(band, "a configured neighbour pair has no measured direction")
+                    return _unavailable(band, "a configured neighbor pair has no measured direction")
                 unknown_pairs += 1
                 continue
             signal = max(v for v in (a_at_b, b_at_a) if v is not None)
@@ -294,7 +294,7 @@ def _band(
 def extended_channel_plan(
     snapshot: SiteSnapshot,
     scan: SiteScan | None,
-    neighbours: Mapping[str, frozenset[str]],
+    neighbors: Mapping[str, frozenset[str]],
     search_budget: int,
 ) -> ExtendedChannelPlan:
     """Provide independent 2.4/5 GHz plans or explicit evidence gaps, without exposing scan identifiers.
@@ -302,6 +302,6 @@ def extended_channel_plan(
     `search_budget` is the effort the search may spend per coupled group; the plan carries it so the report can say
     which budget a "not proven" label refers to."""
     return ExtendedChannelPlan(
-        bands=tuple(_band(band, snapshot, scan, neighbours, search_budget) for band in EVALUATED_BANDS),
+        bands=tuple(_band(band, snapshot, scan, neighbors, search_budget) for band in EVALUATED_BANDS),
         search_budget=search_budget,
     )

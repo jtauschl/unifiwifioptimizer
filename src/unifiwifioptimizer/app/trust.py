@@ -1,6 +1,6 @@
 """The trust step: learn an access point's SSH host key into the tool's store, verified where possible.
 
-For every access point that takes part in a neighbour pair, the keys `ssh-keyscan` can obtain are compared
+For every access point that takes part in a neighbor pair, the keys `ssh-keyscan` can obtain are compared
 against the expected fingerprint — the configuration pin first, the fingerprint the controller reports
 second. `plan_trust` turns what is stored, what is offered and what is expected into one decision; the caller's
 policy (an answer, `--yes`, `--accept-unverified`) decides whether it is applied. A verified key is stored on `y`
@@ -467,7 +467,7 @@ def trust_host_keys(
     if not names:
         raise ConfigError(
             f"sites.{site.id}.neighbors",
-            f"no access points take part in a neighbour pair; configure `sites.{site.id}.neighbors` or name access "
+            f"no access points take part in a neighbor pair; configure `sites.{site.id}.neighbors` or name access "
             "points with `--ap`",
         )
     origin = controller_origin(loaded.config.controller)

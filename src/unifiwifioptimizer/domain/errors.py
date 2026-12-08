@@ -91,7 +91,7 @@ class ToolEnvironmentError(UwoError):
 
 
 class ScanError(UwoError):
-    """A neighbour scan on one access point failed; the run isolates it and continues with the others.
+    """A neighbor scan on one access point failed; the run isolates it and continues with the others.
 
     `cause` is the display-ready text that says why, with its origin named and any text the access point chose quoted
     (`domain/scan.py` `ap_said`); None when the message already says everything.

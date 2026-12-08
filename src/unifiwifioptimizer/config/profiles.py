@@ -30,6 +30,7 @@ from unifiwifioptimizer.domain.profile import (
     ProfileSet,
     SecurityProtocol,
 )
+from unifiwifioptimizer.domain.ranges import span
 
 RESOURCE_NAME = "profiles.yaml"
 MAX_PROFILES = 64
@@ -116,7 +117,7 @@ def _bool(mapping: Mapping[str, Value], path: str, key: str) -> bool:
 def _int(mapping: Mapping[str, Value], path: str, key: str, allowed: range) -> int:
     value = mapping[key]
     if isinstance(value, bool) or not isinstance(value, int) or value not in allowed:
-        raise ConfigError(f"{path}.{key}", f"expected an integer {allowed.start}..{allowed.stop - 1}")
+        raise ConfigError(f"{path}.{key}", f"expected an integer {span(allowed)}")
     return value
 
 
@@ -239,7 +240,7 @@ def parse_evidence(value: Value, path: str) -> dict[str, Evidence]:
         tier = _enum(f"{path}.{key}", "tier", entry["tier"], {t.value: t for t in EvidenceTier}, "tier")
         source = entry["source"]
         if not isinstance(source, str) or not 0 < len(source) <= MAX_SOURCE_CHARS:
-            raise ConfigError(f"{path}.{key}.source", f"expected text of 1..{MAX_SOURCE_CHARS} characters")
+            raise ConfigError(f"{path}.{key}.source", f"expected text of 1 to {MAX_SOURCE_CHARS} characters")
         entries[key] = Evidence(tier=tier, source=source)
     return entries
 
@@ -259,7 +260,7 @@ def parse_profiles_document(document: Value, source: str, require_complete_evide
     profiles: dict[str, Profile] = {}
     for name, value in raw_profiles.items():
         if not 0 < len(name) <= MAX_PROFILE_NAME_CHARS:
-            raise ConfigError(f"{source}.profiles", f"profile names must be 1..{MAX_PROFILE_NAME_CHARS} characters")
+            raise ConfigError(f"{source}.profiles", f"profile names must be 1 to {MAX_PROFILE_NAME_CHARS} characters")
         profiles[name] = parse_profile(name, value, f"{source}.profiles.{name}")
     evidence = parse_evidence(root["evidence"], f"{source}.evidence") if "evidence" in root else {}
     if require_complete_evidence:

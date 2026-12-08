@@ -78,7 +78,7 @@ def test_measured_pair_produces_read_only_candidate_and_no_scan_explains_unavail
     plan = band_result(snap, scan)
     assert plan.status == "recommended" and plan.own_conflicts_before == 1 and plan.own_conflicts_after == 0
     assert len([a for a in plan.assignments if a.current != a.proposed]) == 1
-    assert unavailable_reason(snap, None) == "neighbour scan was not run"
+    assert unavailable_reason(snap, None) == "neighbor scan was not run"
 
 
 def test_missing_scan_and_configured_pair_without_reading_suppress_the_band() -> None:
@@ -88,7 +88,7 @@ def test_missing_scan_and_configured_pair_without_reading_suppress_the_band() ->
         snap,
         {name: (scan_pass(band_scan(Band.GHZ_2, (foreign(Band.GHZ_2, -60, 1),))),) for name in ("AP-1", "AP-2")},
     )
-    assert "configured neighbour pair" in unavailable_reason(snap, foreign_only)
+    assert "configured neighbor pair" in unavailable_reason(snap, foreign_only)
 
 
 @pytest.mark.parametrize(
@@ -225,23 +225,23 @@ def test_extended_output_is_additive_and_hides_bssid_and_ssid() -> None:
 
 def test_a_populated_plan_carries_foreign_counts_but_neither_bssid_nor_ssid() -> None:
     snap, _ = pair_site()
-    neighbour = replace(foreign(Band.GHZ_2, -55, 6, 7), ssid="Neighbour-Secret-Net")
+    neighbor = replace(foreign(Band.GHZ_2, -55, 6, 7), ssid="Neighbor-Secret-Net")
     own_one = reading(snap, "AP-2", Band.GHZ_2, -65)
     own_two = reading(snap, "AP-1", Band.GHZ_2, -66)
     scan = site_scan(
         snap,
         {
-            "AP-1": (scan_pass(band_scan(Band.GHZ_2, (own_one, neighbour))),),
-            "AP-2": (scan_pass(band_scan(Band.GHZ_2, (own_two, neighbour))),),
+            "AP-1": (scan_pass(band_scan(Band.GHZ_2, (own_one, neighbor))),),
+            "AP-2": (scan_pass(band_scan(Band.GHZ_2, (own_two, neighbor))),),
         },
     )
     report = analyze_site(
-        replace(golden_input(), snapshot=snap, scan=scan, neighbours={"AP-1": frozenset({"AP-2"})}, extended=True)
+        replace(golden_input(), snapshot=snap, scan=scan, neighbors={"AP-1": frozenset({"AP-2"})}, extended=True)
     )
     plan = next(b for b in report.extended_channel_plan.bands if b.band is Band.GHZ_2)  # type: ignore[union-attr]
     assert plan.status == "recommended" and plan.foreign_overlaps_before == 2
     exposed = render_report(report, steps=PLAIN_STEPS) + render_json([report])
-    for secret in (neighbour.bssid, "Neighbour-Secret-Net"):
+    for secret in (neighbor.bssid, "Neighbor-Secret-Net"):
         assert secret not in exposed
 
 
@@ -251,7 +251,7 @@ def test_ap_setup_groups_actions_and_defers_every_radio_on_a_changed_band() -> N
         golden_input(),
         snapshot=snap,
         scan=scan,
-        neighbours={"AP-1": frozenset({"AP-2"})},
+        neighbors={"AP-1": frozenset({"AP-2"})},
         extended=True,
     )
     report = analyze_site(inp)
@@ -290,7 +290,7 @@ def test_5g_channel_move_defers_roaming_advice_with_or_without_client_power_over
             golden_input(),
             snapshot=snap,
             scan=scan,
-            neighbours={"AP-1": frozenset({"AP-2"})},
+            neighbors={"AP-1": frozenset({"AP-2"})},
             rf=rf,
             extended=True,
         )
@@ -298,7 +298,7 @@ def test_5g_channel_move_defers_roaming_advice_with_or_without_client_power_over
     assert report.extended_channel_plan is not None
     assert next(b for b in report.extended_channel_plan.bands if b.band is Band.GHZ_5).has_changes
     text = render_report(report, width=None, steps=PLAIN_STEPS)
-    assert "re-run before using TX, Minimum RSSI or WLAN Roaming Assistant advice on those bands" in text
+    assert "re-run before using TX, Minimum RSSI or WLAN Handoff Suggestions (802.11v) advice on those bands" in text
 
 
 def test_ap_setup_pins_an_unchanged_auto_radio_in_the_candidate_plan() -> None:
@@ -309,7 +309,7 @@ def test_ap_setup_pins_an_unchanged_auto_radio_in_the_candidate_plan() -> None:
             golden_input(),
             snapshot=auto,
             scan=scan,
-            neighbours={"AP-1": frozenset({"AP-2"})},
+            neighbors={"AP-1": frozenset({"AP-2"})},
             extended=True,
         )
     )
@@ -345,7 +345,7 @@ def test_ap_setup_does_not_turn_no_improvement_or_offline_data_into_actions() ->
             golden_input(),
             snapshot=snap,
             scan=scan,
-            neighbours={"AP-1": frozenset({"AP-2"})},
+            neighbors={"AP-1": frozenset({"AP-2"})},
             extended=True,
         )
     )
@@ -402,15 +402,15 @@ def test_power_opportunity_is_a_trial_not_an_automatic_channel_change() -> None:
 
 
 @pytest.mark.security("T12")
-def test_extended_text_sanitises_external_ap_names() -> None:
+def test_extended_text_sanitizes_external_ap_names() -> None:
     inp = golden_input()
     hostile = "AP-" + chr(0x202E) + "2\x1b[31m"
     renamed = with_ap(inp.snapshot, replace(ap_named(inp.snapshot, "AP-2"), name=hostile))
-    neighbours = {
+    neighbors = {
         (hostile if name == "AP-2" else name): frozenset(hostile if peer == "AP-2" else peer for peer in peers)
-        for name, peers in inp.neighbours.items()
+        for name, peers in inp.neighbors.items()
     }
-    report = analyze_site(replace(inp, snapshot=renamed, neighbours=neighbours, extended=True))
+    report = analyze_site(replace(inp, snapshot=renamed, neighbors=neighbors, extended=True))
     text = render_report(report, steps=PLAIN_STEPS)
     assert "Extended channel plan" in text and "\x1b" not in text and chr(0x202E) not in text
     assert chr(0x202E) not in render_json([report])
@@ -444,7 +444,7 @@ def test_a_settings_field_problem_means_the_channel_ai_state_is_uncertain() -> N
     assert band_result(replace(snap, problems=(unrelated,)), scan).status == "recommended"
 
 
-def test_an_offline_access_point_is_named_and_blocks_the_plan_when_a_neighbour_depends_on_it() -> None:
+def test_an_offline_access_point_is_named_and_blocks_the_plan_when_a_neighbor_depends_on_it() -> None:
     snap, scan = pair_site()
     offline = replace(ap_named(fixture_snapshot(), "AP-3"), state_code=0)
     with_offline = replace(snap, access_points=(*snap.access_points, offline))
@@ -453,7 +453,7 @@ def test_an_offline_access_point_is_named_and_blocks_the_plan_when_a_neighbour_d
     assert band.status == "recommended" and "1 offline access point radio(s) are not planned" in band.data_gaps
     blocked = extended_channel_plan(with_offline, scan, {"AP-1": frozenset({"AP-2", "AP-3"})}, SEARCH_BUDGET)
     reason = next(b.reason for b in blocked.bands if b.band is Band.GHZ_2)
-    assert reason == "a configured neighbour of a participating access point is offline"
+    assert reason == "a configured neighbor of a participating access point is offline"
 
 
 def test_a_foreign_bssid_needs_a_strict_majority_on_one_frequency() -> None:

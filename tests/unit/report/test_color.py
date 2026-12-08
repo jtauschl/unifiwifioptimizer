@@ -1,10 +1,10 @@
-"""Colour marks the opening symbol of a report row and nothing else."""
+"""Color marks the opening symbol of a report row and nothing else."""
 
 import io
 
 import pytest
 
-from unifiwifioptimizer.report.color import MARK_COLOURS, colourise, wants_colour
+from unifiwifioptimizer.report.color import MARK_COLORS, colorize, wants_color
 
 ESC = "\x1b"
 
@@ -14,14 +14,14 @@ class Terminal(io.StringIO):
         return True
 
 
-@pytest.mark.parametrize(("mark", "code"), sorted(MARK_COLOURS.items()))
-def test_each_mark_is_wrapped_in_its_own_colour_and_reset(mark: str, code: str) -> None:
-    assert colourise(f"    {mark} Transmit Power   6 dBm") == f"    {ESC}[{code}m{mark}{ESC}[0m Transmit Power   6 dBm"
+@pytest.mark.parametrize(("mark", "code"), sorted(MARK_COLORS.items()))
+def test_each_mark_is_wrapped_in_its_own_color_and_reset(mark: str, code: str) -> None:
+    assert colorize(f"    {mark} Transmit Power   6 dBm") == f"    {ESC}[{code}m{mark}{ESC}[0m Transmit Power   6 dBm"
 
 
-def test_only_the_leading_mark_of_an_indented_row_is_coloured() -> None:
+def test_only_the_leading_mark_of_an_indented_row_is_colored() -> None:
     text = "  5 GHz\n    ✗ Channel   44 → 100 (set fixed)\n        → AP settings - x ✓\nplain ✓ line\n"
-    out = colourise(text)
+    out = colorize(text)
     assert out.splitlines()[0] == "  5 GHz"
     assert out.splitlines()[1].startswith(f"    {ESC}[31m✗{ESC}[0m Channel")
     assert out.splitlines()[2] == "        → AP settings - x ✓"
@@ -29,11 +29,11 @@ def test_only_the_leading_mark_of_an_indented_row_is_coloured() -> None:
 
 
 def test_a_value_that_starts_with_a_dash_is_not_a_mark() -> None:
-    assert colourise("  AP-2   -72 dBm n=3\n    -72 dBm") == "  AP-2   -72 dBm n=3\n    -72 dBm"
+    assert colorize("  AP-2   -72 dBm n=3\n    -72 dBm") == "  AP-2   -72 dBm n=3\n    -72 dBm"
 
 
 def test_text_without_marks_is_unchanged() -> None:
-    assert colourise("━━━━\n  Site  default\n") == "━━━━\n  Site  default\n"
+    assert colorize("━━━━\n  Site  default\n") == "━━━━\n  Site  default\n"
 
 
 @pytest.mark.parametrize(
@@ -46,9 +46,9 @@ def test_text_without_marks_is_unchanged() -> None:
         ({"NO_COLOR": ""}, True),
     ],
 )
-def test_colour_is_for_terminals_unless_the_user_opts_out(environ: dict[str, str], expected: bool) -> None:
-    assert wants_colour(Terminal(), environ) is expected
+def test_color_is_for_terminals_unless_the_user_opts_out(environ: dict[str, str], expected: bool) -> None:
+    assert wants_color(Terminal(), environ) is expected
 
 
-def test_redirected_output_is_never_coloured() -> None:
-    assert wants_colour(io.StringIO(), {}) is False
+def test_redirected_output_is_never_colored() -> None:
+    assert wants_color(io.StringIO(), {}) is False

@@ -1,34 +1,34 @@
 # Algorithm
 
 This document describes the RF model behind `UniFi WiFi Optimizer`: the design target, the derivation of
-the corridor, and how AP-to-AP neighbour readings become recommendations for transmit power, Minimum RSSI
-and the Roaming Assistant (Handoff Suggestions) threshold. Every rule names its source; a value that has
+the corridor, and how AP-to-AP neighbor readings become recommendations for transmit power, Minimum RSSI
+and the Handoff Suggestions (802.11v) threshold. Every rule names its source; a value that has
 no standard behind it is a documented tunable, never a hidden constant.
 
 WLAN profile checks (docs/PROFILES.md) sit next to this model and do not influence it.
 
 ## 1. Design Goal
 
-The best client experience, grounded in standards. The tool uses AP-to-AP neighbour RSSI as a proxy for
+The best client experience, grounded in standards. The tool uses AP-to-AP neighbor RSSI as a proxy for
 cell overlap:
 
-- **Transmit power** moves the weakest configured neighbour's reading of an AP into a corridor derived
+- **Transmit power** moves the weakest configured neighbor's reading of an AP into a corridor derived
   from the cell edge.
-- **Roaming Assistant** is a WLAN-level threshold, aggregated conservatively over the APs that broadcast
+- **Handoff Suggestions (802.11v)** is a WLAN-level threshold, aggregated conservatively over the APs that broadcast
   the WLAN, converted to the uplink the controller evaluates.
 - **Minimum RSSI** sits a margin below the roaming trigger, on the uplink as well.
 
 ## 2. Data Sources
 
 1. **UniFi API** — radio settings (channel, width, configured power and mode, limits, Minimum RSSI),
-   radio statistics (channel in use, effective power, utilisation, retries, state), VAP BSSIDs, WLAN
-   settings (Roaming Assistant per WLAN), AP groups, Channel AI settings, optionally the associated
+   radio statistics (channel in use, effective power, utilization, retries, state), VAP BSSIDs, WLAN
+   settings (Handoff Suggestions (802.11v) per WLAN), AP groups, Channel AI settings, optionally the associated
    clients.
-2. **SSH** — AP-to-AP neighbour BSS scans on 2.4 and 5 GHz, several passes per run.
+2. **SSH** — AP-to-AP neighbor BSS scans on 2.4 and 5 GHz, several passes per run.
 
 A pass is one SSH call per access point; passes run round-robin over the site's access points so the
 readings of one pass are close in time. Within a site the access points are scanned one after the other:
-an access point in an off-channel scan sends no beacons, so two neighbours scanning at the same moment
+an access point in an off-channel scan sends no beacons, so two neighbors scanning at the same moment
 systematically miss each other. A measurement on one site with four access points (twelve single-pass runs, six per
 setting, alternating) found no pair unseen in both directions at either setting, but two at a time lost 6 of 72
 directed sightings (none one at a time), ended one run with a failed SSH transport to an access point, and took
@@ -40,17 +40,17 @@ channel predates a channel move and is not comparable, and a maximum over 2–4 
 On a U6 Lite (UAL6) with firmware 6.7.31, 6.7.57 or 6.7.58 the controller's quick scan, seen nightly at 03:00 controller
 time, can leave the 5 GHz scan empty, and restarting the access point restored it in the measured cases; the empty-band
 finding names that cause for this model and these firmwares only. A band without a usable own scan (empty, failed,
-interface down) removes the radio's own readings of its neighbours, its foreign-network evidence and its part in a
-channel plan. A neighbour's cell for this radio that the neighbour measured stands; one the neighbour missed loses its
-reciprocity substitute and is held as not evaluated. A verdict that rests on a neighbour's measurement of the radio stands.
+interface down) removes the radio's own readings of its neighbors, its foreign-network evidence and its part in a
+channel plan. A neighbor's cell for this radio that the neighbor measured stands; one the neighbor missed loses its
+reciprocity substitute and is held as not evaluated. A verdict that rests on a neighbor's measurement of the radio stands.
 
-## 3. Neighbour Evaluation
+## 3. Neighbor Evaluation
 
 For a configured pair (A, B) and band the matrix holds **A at B**: the RSSI of A's beacons measured by
 B's scan. This is the only direction A's transmit power moves. The statistic per radio is the **weakest
-configured neighbour** — a design choice, not Cisco's method: Cisco's TPC (version 1) judges the *third* loudest
-neighbour against a −70 dBm threshold, with 6 dB hysteresis for a decrease and 3 dB for an increase (Cisco RRM white
-paper). Like any order statistic the weakest neighbour avoids the mean, which hides one overlap next to one gap.
+configured neighbor** — a design choice, not Cisco's method: Cisco's TPC (version 1) judges the *third* loudest
+neighbor against a −70 dBm threshold, with 6 dB hysteresis for a decrease and 3 dB for an increase (Cisco RRM white
+paper). Like any order statistic the weakest neighbor avoids the mean, which hides one overlap next to one gap.
 
 A cell without a reading names why, most fundamental reason first: scan skipped, this AP offline, the peer
 offline, the peer unknown to the controller, this AP in its DFS channel-availability check, the peer in
@@ -63,7 +63,7 @@ did not hear A but A heard B, `A at B ≈ (B at A) + P_A − P_B` substitutes th
 marked as predicted. It is not applied when A itself could not have been heard (offline, in its DFS
 check), when the peer is unknown, or when the peer is offline (a reading of an offline radio is stale).
 
-**Receiver offset.** When both directions were measured, `(A at B) − (B at A) − (P_A − P_B)` is the two
+**Receiver difference.** When both directions were measured, `(A at B) − (B at A) − (P_A − P_B)` is the two
 receivers' disagreement. It is carried per pair; at 5 dB or more (IEEE 802.11 RCPI accuracy is ±5 dB per
 receiver) the report says so, because every AP is then judged by the other chipset's receiver.
 
@@ -104,7 +104,7 @@ claimed at a demonstrated or reported maximum; a radio whose maximum rests on th
 ### Corridor test and decision table
 
 One `recommend_tx` evaluation per radio: inside the corridor nothing changes; otherwise the shift that
-moves the weakest reading to the corridor centre is applied and clamped to the radio's range, and a
+moves the weakest reading to the corridor center is applied and clamped to the radio's range, and a
 reduction smaller than 3 dB is dropped (hysteresis against reading noise; an integer reading outside a
 6 dB corridor already demands at least 4 dB, so the rule bites only at the clamp). The outcome of a radio
 is the first matching row:
@@ -113,26 +113,26 @@ is the first matching row:
 | --- | --- | --- |
 | 1–3 | scan skipped; AP offline; radio in its DFS channel-availability check | nothing judged (the DFS case says how long to wait: 60 s, 600 s on channels 120–128) |
 | 4 | effective power, minimum or maximum missing, or the effective power outside the radio's own range | not evaluable, no defaults |
-| 5 | no configured neighbour on the band | nothing |
-| 6 | a neighbour missed in **both** directions with working scans | below the maximum: raise to the maximum; at the maximum: coverage gap (no reading supports a hand-off; verify with clients) |
-| 7 | no evaluable neighbour at all | not evaluable; every neighbour named with its reason |
-| 8 | weakest inside the corridor, every neighbour evaluable | confirmed |
-| 9 | weakest inside the corridor, a neighbour unevaluated | no change, not fully evaluated |
-| 10 | corridor out of reach upwards, radio at its effective maximum | **coverage gap**: the weakest reading is below the edge (a modelled shortfall, not a client measurement): verify with clients, then add an access point or accept |
-| 11 | corridor out of reach upwards, radio below its maximum | raise to the maximum; a neighbour still below the corridor after the raise (`*`) is a coverage gap too |
+| 5 | no configured neighbor on the band | nothing |
+| 6 | a neighbor missed in **both** directions with working scans | below the maximum: raise to the maximum; at the maximum: coverage gap (no reading supports a hand-off; verify with clients) |
+| 7 | no evaluable neighbor at all | not evaluable; every neighbor named with its reason |
+| 8 | weakest inside the corridor, every neighbor evaluable | confirmed |
+| 9 | weakest inside the corridor, a neighbor unevaluated | no change, not fully evaluated |
+| 10 | corridor out of reach upwards, radio at its effective maximum | **coverage gap**: the weakest reading is below the edge (a modeled shortfall, not a client measurement): verify with clients, then add an access point or accept |
+| 11 | corridor out of reach upwards, radio below its maximum | raise to the maximum; a neighbor still below the corridor after the raise (`*`) is a coverage gap too |
 | 12 | weakest still above the corridor at the radio minimum | **too strong at the minimum**: reposition, disable the band on a middle AP, or accept; the reduction to the minimum is still recommended |
 | 13 | otherwise | the clamped shift |
 
 A band without a recommendation (rows 1–3, 4, 5 and 7) states what it lacks: `no scan ran`, `radio in its DFS channel
-availability check`, `the controller's power values are missing or outside the radio's range`, `no configured neighbour
-on this band`, `no configured neighbour could be evaluated`. The JSON `outcome` names the row (`not_evaluable` for row 4,
-`no_evaluable_neighbour` for row 7). The Minimum RSSI row of such a band shows the controller's own state (`disabled`,
+availability check`, `the controller's power values are missing or outside the radio's range`, `no configured neighbor
+on this band`, `no configured neighbor could be evaluated`. The JSON `outcome` names the row (`not_evaluable` for row 4,
+`no_evaluable_neighbor` for row 7). The Minimum RSSI row of such a band shows the controller's own state (`disabled`,
 `enabled at N dBm`, `enabled, value not sent`; the JSON `min_rssi` carries `enabled` and `dbm`) and, where it has no
-recommendation, its own reason: no scan or DFS check first, then no configured neighbour, then no effective power.
+recommendation, its own reason: no scan or DFS check first, then no configured neighbor, then no effective power.
 
 The weakest evaluable reading is an upper bound of the true weakest, so an **increase** is safe while a
-neighbour is unevaluated; a reduction, a confirmation or a "too strong" verdict is not, and the report
-names the unevaluated neighbours instead. A radio carrying a wireless uplink (child or parent) never
+neighbor is unevaluated; a reduction, a confirmation or a "too strong" verdict is not, and the report
+names the unevaluated neighbors instead. A radio carrying a wireless uplink (child or parent) never
 gets a reduction.
 
 ### Zero sightings
@@ -142,9 +142,9 @@ The maximum is recommended only after a miss in **both** directions with scans t
 or down scan is not evaluable. A radio already at its maximum and still unsighted is a coverage gap by the readings (no reading supports a hand-off):
 verify with clients, then reposition or add an access point, never "raise" again on every run.
 
-### Per-neighbour markers
+### Per-neighbor markers
 
-- `°` below the corridor before the change, inside it after;
+- `°` below the corridor before the change, at its lower edge or above after (the weakest neighbor sets the change);
 - `*` below the corridor even after the change (coverage), or above the corridor even at the minimum.
 
 ## 5. Corridor Derivation
@@ -160,7 +160,7 @@ beacon readings instead of client measurements is this tool's proxy (§10). Both
 
 **5 GHz** (the roaming band): the secondary-coverage rule — every point served by two access points at or
 above the edge — has its worst point for the second-strongest signal at an access point's own location,
-so the neighbour must hear this AP at the edge there: `TX_LO = edge`, independent of the environment.
+so the neighbor must hear this AP at the edge there: `TX_LO = edge`, independent of the environment.
 
 **2.4 GHz**: three non-overlapping channels make full overlap harmful, so the corridor starts lower by the
 extra path loss from 60 % of the AP distance to the full distance (the one-dimensional reading of "about
@@ -194,17 +194,17 @@ reciprocity, `RSSI_up − RSSI_down = P_client − P_AP`, with a typical client 
 default 14 dBm, Cisco's figure for a typical client ("about 13-14 dBm"), a tunable):
 
 ```text
-min_rssi_uplink = (TX_LO − offset) − (P_AP_effective − P_client)
+min_rssi_uplink = (TX_LO − min_rssi_offset_db) − (P_AP_effective − P_client)
 ```
 
 `rf.client_tx_dbm_5g_upper` optionally overrides the assumed client power when every 20 MHz channel of
 the AP's **current operating** 5 GHz block lies in channels 100–140. Both values accept 0–30 dBm; the
 upper override is absent by default, so older configurations keep one assumption on every band. A block
-including channel 144 or 149+, missing channel/width data, or an unmodelled bonded width uses the base
+including channel 144 or 149+, missing channel/width data, or an unmodeled bonded width uses the base
 `rf.client_tx_dbm` value. Both values describe the client population the operator expects; each dB of assumed
-client power moves the derived thresholds by 1 dB. Any 5 GHz channel change can alter neighbour evidence and AP
+client power moves the derived thresholds by 1 dB. Any 5 GHz channel change can alter neighbor evidence and AP
 power; it can also switch the client-power assumption. Re-run from fresh radio statistics before applying
-Minimum RSSI or Roaming Assistant values derived for the old block.
+Minimum RSSI or Handoff Suggestions (802.11v) values derived for the old block.
 
 On 2.4 GHz, where access points often run 6 dBm against clients at about 14 dBm, the uplink is about 8 dB
 stronger than the downlink; without the conversion a Minimum RSSI never fires usefully there.
@@ -233,28 +233,28 @@ whose derived value lies below the controller's range, at a stronger signal.
 **No alternative access point.** Ubiquiti's own article on Minimum RSSI states that the access point sends a
 de-authentication packet and that it is up to the client to find a better access point; the client may connect back to
 the same one, especially if it is the only one within range. An enabled Minimum RSSI on a radio of a configured access
-point therefore gets an advisory, on both bands, in two cases: no neighbour is configured on the band, or there is a
-coverage gap. "Coverage gap" here means rows 6 (at the maximum) and 10 of §4 and any neighbour marked `*` below the
+point therefore gets an advisory, on both bands, in two cases: no neighbor is configured on the band, or there is a
+coverage gap. "Coverage gap" here means rows 6 (at the maximum) and 10 of §4 and any neighbor marked `*` below the
 corridor floor (the cell edge on 5 GHz, the corridor floor on 2.4 GHz), at the effective maximum. Only configured
-neighbours count: one that does not broadcast the client's WLAN or is offline still counts here (the WLAN-level view is
-§7), nothing is said when configured neighbours exist but none can be evaluated (row 7), and a disabled Minimum RSSI gets no advisory. With no configured neighbour the advisory also appears without a scan or in a DFS wait: it rests on the configuration. An access point
-missing from the neighbour configuration gets its own finding and nothing here.
+neighbors count: one that does not broadcast the client's WLAN or is offline still counts here (the WLAN-level view is
+§7), nothing is said when configured neighbors exist but none can be evaluated (row 7), and a disabled Minimum RSSI gets no advisory. With no configured neighbor the advisory also appears without a scan or in a DFS wait: it rests on the configuration. An access point
+missing from the neighbor configuration gets its own finding and nothing here.
 
-## 7. Roaming Assistant
+## 7. Handoff Suggestions (802.11v)
 
 > **Terminology note:** since UniFi Network Application 10.4.57, the controller UI labels this setting
-> "Handoff Suggestions (802.11v)" instead of "Roaming Assistant". The API field (`roaming_assistant_na_*`)
-> and this tool's terminology are unchanged. The controller also sends a `roaming_assistant_6e_enabled`
+> "Handoff Suggestions (802.11v)"; the tool uses that label. The API field (`roaming_assistant_na_*`)
+> keeps its name. The controller also sends a `roaming_assistant_6e_enabled`
 > counterpart (live-verified on 10.6.106); for a WLAN on 6 GHz the compliance check shows it as a separate,
 > not evaluable result, because 6 GHz is detect-only.
 
-Roaming Assistant lives on the WLAN (`roaming_assistant_na_enabled`/`_rssi` in `wlanconf`): one value per
+Handoff Suggestions (802.11v) lives on the WLAN (`roaming_assistant_na_enabled`/`_rssi` in `wlanconf`): one value per
 SSID, broadcast across the access points its AP groups name (`ap_group_mode: all` means every access point
 of the site). The tool reports it as a **compliance check** next to Fast Roaming, with a target aggregated
 over the broadcasting access points:
 
 ```text
-SSID_peers(AP) = configured neighbours(AP) ∩ broadcasting_APs(WLAN), online ones only
+SSID_peers(AP) = configured neighbors(AP) ∩ broadcasting_APs(WLAN), online ones only
 
 for each broadcasting AP with SSID peers:
     weakest   = min(SSID peer readings of this AP at the peer)   # measured or predicted by reciprocity
@@ -273,11 +273,11 @@ the value is not a measurement of any associated phone's uplink.
 `ROAMING_ASSISTANT_MIN` and `ROAMING_ASSISTANT_MAX` are −80 and −60 dBm, the stops of the controller's Handoff
 Suggestions slider (observed on Network 10.6.106). A value outside that range cannot be configured: an access
 point at 23 dBm on 5 GHz derives −84 dBm from the −75 dBm floor (−75 − (23 − 14)). The report then names the
-derived value and the range, the target is the nearer end, and a WLAN that has Roaming Assistant enabled at it
+derived value and the range, the target is the nearer end, and a WLAN that has Handoff Suggestions (802.11v) enabled at it
 passes the check when its profile expects it enabled. The access point whose own value lies below the range then
 fires at a stronger downlink signal than that value, by the distance from that value to the lower limit.
 
-Defaults: offset 0 (the trigger sits at the lower corridor edge; Apple's published client scan triggers are
+Defaults: `rf.roam_offset_db` 0 (the trigger sits at the lower corridor edge; Apple's published client scan triggers are
 −70 dBm on iPhone/iPad and −75 dBm on Mac, support document 102002 — they start the client's own search for a better
 access point and are not a controller threshold), margin 5 dB, floor −75 dBm (the macOS trigger), ceiling −65
 dBm (higher would make clients roam while well inside a
@@ -290,7 +290,7 @@ value that is not below −70 dBm (an access point transmitting little above the
 high client power) gets an `info` finding for each WLAN that is enabled and whose profile expects Handoff Suggestions;
 the report prints the derived value either way.
 
-Incomplete data never produces a silently optimistic value: a broadcasting AP without a configured neighbour
+Incomplete data never produces a silently optimistic value: a broadcasting AP without a configured neighbor
 that also broadcasts the WLAN, a missing peer reading, an unresolvable AP group or a group member that is
 not an access point of the site mark the WLAN `Incomplete` with the reason, and no threshold is passed to the
 check. A WLAN not broadcasting 5 GHz is `N/A`; a single-AP WLAN has no hand-off target and is `N/A` too.
@@ -313,13 +313,13 @@ transmission (equal to the 6 Mb/s minimum sensitivity of Table 17-18). The level
 channel; the check applies it to any overlap, including overlap only in a secondary channel, where the standard's
 levels differ. It is a simplified contention indicator, not a prediction of what a receiver defers to.
 
-- **Overlap** between configured neighbours (5 GHz: bonded blocks within a UNII range; 2.4 GHz: 20 MHz
+- **Overlap** between configured neighbors (5 GHz: bonded blocks within a UNII range; 2.4 GHz: 20 MHz
   plus a 2 MHz guard, this tool's choice, so the common 1/6/11 plan stays disjoint; a 40 MHz block follows the secondary channel when the
   controller reports it) is an advisory with the free candidate channels from the controller's own
   candidate list.
 - **Co-channel contention** between any two own access points that hear each other at or above the CCA
   level on an overlapping channel is an advisory, configured pair or not.
-- **Reuse feasibility**: the component of the union graph (heard ∪ configured) must be colourable with the
+- **Reuse feasibility**: the component of the union graph (heard ∪ configured) must be colorable with the
   channels available — three on 2.4 GHz, the number of disjoint blocks of the widest width inside the
   candidate set on 5 GHz. The old width budgets (60/320 MHz) are gone. Without a channel list from the controller
   the 5 GHz hints and this check are skipped and the report says so, because the usable 5 GHz channels depend on the
@@ -342,10 +342,10 @@ levels differ. It is a simplified contention indicator, not a prediction of what
 The default text report lists the WLANs and then the access points the way the controller UI does, followed by the RF notes and the evidence gaps.
 `--details` retains the complete per-WLAN and per-radio evidence. The extended view displays a channel move only for a recommended
 site-wide assignment. When any radio on a band changes channel, the report defers power and Minimum RSSI advice
-for every AP on that band until a new run: effective TX limits and neighbour readings may change even on a radio
+for every AP on that band until a new run: effective TX limits and neighbor readings may change even on a radio
 whose own channel stays fixed. A pending transmit-power change similarly defers the Minimum RSSI verdicts of that
-radio's band until the new effective TX is observed. The Roaming Assistant threshold of a WLAN is aggregated over the
-access points that broadcast it, so a failed Roaming Assistant check waits when one of them moves its 5 GHz channel
+radio's band until the new effective TX is observed. The Handoff Suggestions (802.11v) threshold of a WLAN is aggregated over the
+access points that broadcast it, so a failed Handoff Suggestions (802.11v) check waits when one of them moves its 5 GHz channel
 or has a 5 GHz power change pending, or, after a channel move, when the band's power advice waits; a check that
 does not depend on those (the profile expects the assistant off) never waits. The analysis marks this advice as
 deferred (`deferred_by` in the JSON, `channel_plan` or `tx_change`); the summary, the detailed text, the footer
@@ -355,11 +355,11 @@ changes and failed checks that wait) and the JSON all read that mark. The power-
 there to preserve the proposed layout, in both views. Unavailable plans, conditional Minimum RSSI values and downlink
 power trials are not presented as settings to apply. The default text view is a short decision view of the same report;
 `--details` prints the full evidence and JSON carries all of it (the new JSON fields are additive).
-The scan state of a site is one fact, `scan.state` in the JSON: `scanned`, `skipped` (neighbour pairs exist and `--no-scan`
-was given) or `not_configured` (no neighbour pair, so no scan). A site that is not scanned says so in Data quality and never
+The scan state of a site is one fact, `scan.state` in the JSON: `scanned`, `skipped` (neighbor pairs exist and `--no-scan`
+was given) or `not_configured` (no neighbor pair, so no scan). A site that is not scanned says so in Data quality and never
 ends in a bare `No changes recommended.`; a scanning site that scanned nobody names why (absent or offline access points).
 
-The extended section uses the same controller snapshot and neighbour scans as the ordinary report;
+The extended section uses the same controller snapshot and neighbor scans as the ordinary report;
 it makes no extra request and changes no setting. It plans 2.4 and 5 GHz independently. For each online
 radio it preserves the observed width and draws primary candidates from the controller's Channel AI list,
 excluding blacklisted channels (a 5 GHz blacklist entry excludes every block that overlaps the entry's own block; the
@@ -387,7 +387,7 @@ are more mutually heard APs than disjoint channels. It recommends changes only w
 improves, the possible total pressure remains below the current proxy, and no selected radio has a known
 lower power ceiling than its observed TX. It never calls residual reuse unavoidable or predicts throughput.
 Two radios are coupled exactly when some choice of their channels gives their measured pair a cost: the pair is heard at −82 dBm or stronger on overlapping channels, or a candidate channel with a ceiling above the sender's observed TX lets the receiver, which measured the sender, hear it at −82 dBm or stronger and above the pair's current level on overlapping channels. A pair that can never cost anything does not link two searches. Radios that are not coupled form separate
-groups; within a coupled group one radio's gain can still offset another's risk. Each group is searched on its own and changes only if it satisfies the
+groups; within a coupled group one radio's gain can still compensate for another radio's risk. Each group is searched on its own and changes only if it satisfies the
 conditions above; a group without an improvement keeps its observed channels, and the groups' search spaces add up
 instead of multiplying. Each group is first searched with a deterministic greedy seed and a local search from the
 greedy layout and from the observed layout; the best acceptable result is the first bound of an exact enumeration of the
@@ -424,16 +424,16 @@ suppresses the plan and all power trials, regardless of a readable PHY table.
 
 Unknown channel geometry, an observed fixed channel moved by radar or the controller, an active DFS wait,
 2.4 GHz at 40 MHz, a Channel AI-managed auto radio, an automatic radio without any Channel AI state from the
-controller, settings the controller sent only partly, a configured neighbour that is offline, a missing usable scan
+controller, settings the controller sent only partly, a configured neighbor that is offline, a missing usable scan
 from any participating AP, or missing candidate data suppress a band plan with an explicit reason. An offline radio
-that is nobody's configured neighbour is left out and named as a data gap. A candidate list is a controller policy
+that is nobody's configured neighbor is left out and named as a data gap. A candidate list is a controller policy
 set rather than a per-radio regulatory guarantee, so the detailed report labels a change a **candidate recommendation**.
 Re-run after any channel change: DFS moves and channel-specific transmit-power caps can change the evidence.
 `--extended --no-scan` prints the unavailable reason for both bands.
 
 ## 9. Airtime and Clients
 
-**Airtime.** Per radio the report shows the channel utilisation, the access point's own receive and transmit
+**Airtime.** Per radio the report shows the channel utilization, the access point's own receive and transmit
 share, the transmit retry rate, the satisfaction score and the client count, as values. No sourced threshold
 separates a busy radio from a troubled one, so nothing is judged and no recommendation rests on these figures. A
 value the controller marks as absent (satisfaction `-1`) is shown as absent, not as zero.
@@ -444,13 +444,13 @@ reading (strictly between −100 and 0 dBm) and whose access point and radio the
 report shows how many clients there are, the weakest signal, and how many sit below that radio's recommended
 Minimum RSSI. The comparison uses the same reference as the controller: the signal an access point measures from
 its client, the uplink. Client counts appear only for a radio that receives a Minimum RSSI recommendation: it has
-configured neighbours and a known effective power, was scanned, and is neither offline nor waiting for the DFS
+configured neighbors and a known effective power, was scanned, and is neither offline nor waiting for the DFS
 channel availability check; with `--no-scan` none appear. Sightings that cannot be placed on a radio (an unknown
 access point, no signal) are counted once per site and named as such.
 
 ## 10. Model Limits
 
-- AP-to-AP RSSI is a proxy for cell overlap at the neighbour's location, not a client link budget: a
+- AP-to-AP RSSI is a proxy for cell overlap at the neighbor's location, not a client link budget: a
   client transmits with less power than an access point (the `rf.client_tx_dbm` conversion assumes a
   typical client), loses 1–7 dB to the body, and sits at desk height under a ceiling antenna's elevation
   pattern — effects as large as the whole preset span.
@@ -460,9 +460,9 @@ access point, no signal) are counted once per site and named as such.
   the throughput footprint.
 - The ITU-R P.1238 model is defined for a base station and a portable terminal; the tool applies it to
   the ceiling-to-ceiling path. The exponent enters only through the 60 % reading on 2.4 GHz, so the error
-  is the ceiling-to-client offset, not n.
-- MediaTek (U6) and Qualcomm (U7) receivers read the same beacons with systematic offsets of several dB;
-  the receiver-offset line makes that visible, the model does not correct it.
+  is the ceiling-to-client difference, not n.
+- MediaTek (U6) and Qualcomm (U7) receivers read the same beacons with systematic differences of several dB;
+  the receiver-difference line makes that visible, the model does not correct it.
 - Under automatic power or Channel AI the advice competes with the controller; the report says which
   mode a radio runs in and judges the effective state.
 - Off-channel scans interrupt service on the serving radios; run scans off hours.
@@ -479,5 +479,5 @@ access point, no signal) are counted once per site and named as such.
 - **Cisco**: [Site Survey Guidelines for WLAN Deployment](https://www.cisco.com/c/en/us/support/docs/wireless/5500-series-wireless-controllers/116057-site-survey-guidelines-wlan-00.html) — 25 dB SNR, −67 dBm edge, at least two access points heard at −67 dBm, 20 percent cell overlap
 - **Apple**: [Wi-Fi roaming for iPhone, iPad and Mac](https://support.apple.com/en-us/102002) — client roaming triggers
 - **Ubiquiti**: [Understanding and Implementing Minimum RSSI](https://help.ui.com/hc/en-us/articles/221321728-Understanding-and-Implementing-Minimum-RSSI), the U6 Lite and U7 Lite tech specs (transmit power, antenna gain)
-- **Cisco**: [RRM white paper, TPC](https://www.cisco.com/c/en/us/td/docs/wireless/controller/technotes/8-1/mobility_express/b_RRM_White_Paper/b_RRM_White_Paper_chapter_0101.html) — third loudest neighbour, −70 dBm default threshold, 6 dB and 3 dB hysteresis
+- **Cisco**: [RRM white paper, TPC](https://www.cisco.com/c/en/us/td/docs/wireless/controller/technotes/8-1/mobility_express/b_RRM_White_Paper/b_RRM_White_Paper_chapter_0101.html) — third loudest neighbor, −70 dBm default threshold, 6 dB and 3 dB hysteresis
 - **Ubiquiti**: [UniFi WiFi SSID and AP Settings Overview](https://help.ui.com/hc/en-us/articles/32065480092951-UniFi-WiFi-SSID-and-AP-Settings-Overview) (Handoff Suggestions below −70 dBm, Minimum RSSI), [UniFi Channel AI](https://help.ui.com/hc/en-us/articles/37367741854743-UniFi-Channel-AI-and-Automated-WiFi-Optimization)

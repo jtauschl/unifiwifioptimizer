@@ -135,11 +135,11 @@ def test_a_wlan_that_one_access_point_broadcasts_is_not_applicable_before_the_pr
 
 
 def test_an_incomplete_target_names_its_first_reason_in_the_check_detail() -> None:
-    reasons = ("AP-3: no reading of neighbour AP-4 (not sighted)", "AP-4: no reading of neighbour AP-3 (not sighted)")
+    reasons = ("AP-3: no reading of neighbor AP-4 (not sighted)", "AP-4: no reading of neighbor AP-3 (not sighted)")
     check = roaming_assistant_check(
         EXPECTS_ON,
         wlan(roaming_assistant_na_enabled=True, roaming_assistant_na_rssi=-70),
         underived(*reasons),
     )
     assert check.status is CheckStatus.INCOMPLETE
-    assert check.detail == "threshold not derived: AP-3: no reading of neighbour AP-4 (not sighted)"
+    assert check.detail == "threshold not derived: AP-3: no reading of neighbor AP-4 (not sighted)"

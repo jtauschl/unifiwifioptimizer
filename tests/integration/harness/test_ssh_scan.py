@@ -94,8 +94,8 @@ def test_a_full_scan_over_each_server_kind(fresh_ap: Harness, tmp_path: Path, se
     assert two.status is BandScanStatus.OK and two.interface == "apcli0"
     assert [(r.bssid, r.rssi_dbm, r.frequency_mhz, r.ssid) for r in two.readings] == [
         ("02:00:00:00:00:a1", -58, 2437, "Harness-2G"),
-        ("02:00:00:00:00:b2", -71, 2412, "Neighbour\twith\ttabs"),
-        # `iw` printed the escape as `\x1b`; the parser rebuilds the byte, the report layer sanitises it.
+        ("02:00:00:00:00:b2", -71, 2412, "Neighbor\twith\ttabs"),
+        # `iw` printed the escape as `\x1b`; the parser rebuilds the byte, the report layer sanitizes it.
         ("02:00:00:00:00:c3", -84, 2462, "\x1b[31mescape\x1b[0m"),
     ]
     # apclii0 is down and the configuration forbids toggling: reported, not touched.

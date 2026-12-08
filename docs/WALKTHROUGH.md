@@ -6,13 +6,13 @@ site's names are synthetic (`AP-1`, `SSID-1`, …); an omission inside a block i
 
 ## Example Layout
 
-The four access points sit in a row; each can hear its direct neighbours:
+The four access points sit in a row; each can hear its direct neighbors:
 
 ```text
 AP-1 ── AP-2 ── AP-3 ── AP-4
 ```
 
-The **neighbour model** tells the tool which pairs to measure: where clients are expected to roam between access
+The **neighbor model** tells the tool which pairs to measure: where clients are expected to roam between access
 points. Listing each pair once is enough; the tool evaluates both directions, and the report prints one `!` note
 per pair that is listed on one side only, which needs no action.
 
@@ -110,7 +110,7 @@ unifiwifioptimizer config default >> ~/.config/unifiwifioptimizer/config.yaml
       "SSID-4": Standard
       "SSID-5": Standard
 
-    # Which access points can hear each other: fill in the neighbours of every access point;
+    # Which access points can hear each other: fill in the neighbors of every access point;
     # the tool cannot know your floor plan. Scans run between the listed pairs only.
     neighbors:
       "AP-1": []
@@ -159,13 +159,14 @@ The header of the report shows the RF target the later recommendations are measu
 
 <!-- source: no-scan -->
 ```text
-  Path-loss model:                   Residential (n = 2.8, 2.4 GHz offset 6.21 dB)
+  Path-loss model:                   Residential (n = 2.8, 2.4 GHz extra loss 6.21 dB)
   Cell edge:                         -67 dBm (noise floor -92 dBm + SNR 25 dB)
-  Target RSSI @ neighbour 2.4 GHz:   -73 dBm to -67 dBm
-  Target RSSI @ neighbour 5 GHz:     -67 dBm to -61 dBm
+  Target RSSI @ neighbor 2.4 GHz:    -73 to -67 dBm
+  Target RSSI @ neighbor 5 GHz:      -67 to -61 dBm
   Minimum RSSI:                      corridor floor - 5 dB, on the uplink (client 14 dBm)
-                                     Ubiquiti: for high density; -80 dBm as a home/office start
-  Roaming trigger bounds:            -75 dBm .. -65 dBm (margin 5 dB)
+                                     Ubiquiti recommends it for high-density sites; -80 dBm as a
+                                     home/office starting point
+  Roaming trigger bounds:            -75 to -65 dBm (margin 5 dB)
   Scan passes:                       3 (scans skipped)
 ```
 
@@ -176,7 +177,7 @@ Every WLAN is compared with its profile, and every setting of the controller's W
   WLAN       SSID-1  (profile Standard)  → network Network-1, VLAN 40
 […]
     ✓ Fast Roaming (802.11r)               Enabled
-    ? Handoff Suggestions (802.11v)        threshold not derived: AP-1: no reading of neighbour AP-2
+    ? Handoff Suggestions (802.11v)        threshold not derived: AP-1: no reading of neighbor AP-2
                                            (scan skipped)
 […]
   WLAN       SSID-2  (profile Compat)  → network Network-1, VLAN 40
@@ -191,7 +192,7 @@ The Handoff Suggestions threshold depends on how strongly the access points hear
 
 ## 5. Trust the Access Points' Host Keys and Scan
 
-The scan connects to every access point over SSH and refuses one whose host key it does not know. In a terminal, `run` asks per access point before the first scan whether to store the key (a key nothing verifies needs the first eight characters of its SHA-256 typed). Without a terminal, store the keys beforehand; the command asks per access point before it stores a key:
+The scan connects to every access point over SSH and refuses one whose host key it does not know. In a terminal, `run` first checks the host key of each access point it will scan, and asks per access point before the first scan whether to store a missing key or replace a changed one (a key nothing verifies, and every replace, need the first eight characters of the new key's SHA-256 typed). Without a terminal, store the keys beforehand; the command asks per access point before it stores a key:
 
 ```bash
 unifiwifioptimizer trust-host-keys --site default
@@ -208,7 +209,8 @@ The default output lists the WLANs and the access points the way the controller 
 <!-- source: overview -->
 ```text
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Site       default  (Site-1), 2026-10-12T20:00+00:00
+  Site       default  (Site-1)
+  Report     2026-10-12T20:00+00:00, unifiwifioptimizer 0.5.0
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -219,7 +221,7 @@ The default output lists the WLANs and the access points the way the controller 
                                            points is missing where roaming needs it)
     ✓ Radio Band                           2.4 GHz, 5 GHz
     ✓ Fast Roaming (802.11r)               Enabled
-    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbour AP-4
+    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbor AP-4
                                            (not sighted) (+1 more: --details)
     ✓ Minimum Data Rate Mode               Manual
     ✓ Minimum Data Rate 2.4 GHz            12 Mbps
@@ -252,7 +254,7 @@ The default output lists the WLANs and the access points the way the controller 
     ✓ BSS Transition                       Enabled
     ✓ UAPSD                                Disabled
     · MAC Address Filter                   Disabled (not set by profile: adds little security and
-                                           locks out clients that randomise their MAC address)
+                                           locks out clients that randomize their MAC address)
     · RADIUS MAC Authentication            Disabled (not set by profile: admits devices by MAC
                                            address through RADIUS; a deployment choice)
     · WiFi Speed Limit                     Off (not set by profile: caps each client's rate on this
@@ -341,7 +343,7 @@ The default output lists the WLANs and the access points the way the controller 
     · Channel Width                      80 MHz
     · Channel                            104, DFS
     - Transmit Power                     Custom, 23 dBm (effective 23 dBm, EIRP 26 dBm); no change:
-                                         at the effective maximum, neighbour unsighted
+                                         at the effective maximum, neighbor unsighted
     · Minimum RSSI                       disabled (if enabled: -81 dBm on the uplink)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -362,24 +364,30 @@ The default output lists the WLANs and the access points the way the controller 
     · Channel Width                      80 MHz
     · Channel                            40
     - Transmit Power                     Custom, 24 dBm (effective 18 dBm, EIRP 23 dBm); no change:
-                                         at the effective maximum, neighbour unsighted
+                                         at the effective maximum, neighbor unsighted
     · Minimum RSSI                       disabled (if enabled: -76 dBm on the uplink)
 
   Notes:
     * 5 GHz coverage/roaming gaps: AP-1 / AP-2, AP-2 / AP-3, AP-3 / AP-4; verify with clients.
-    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbours and its
+    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbors and its
       channel evidence are missing; restart the radio or the access point to restore it [AP-3]
 
   Data quality:
-    Scan: 4 APs, 12/12 passes successful.
-    Partial result (band empty); the exit code says so.
+    Scan: 12/12 AP scans successful (access points: 4, passes: 3).
+    Partial result (band empty).
     WLAN checks that could not be evaluated: Handoff Suggestions (802.11v).
-    3 neighbour links are configured in one direction; both are evaluated.
+    3 neighbor links are configured in one direction; both are evaluated.
     AP beacon readings do not establish client roaming or channel airtime.
 
   4 pending setting change(s) (4 transmit power) and 6 failed WLAN check(s). After applying changes,
-    run the tool again.
+  run the tool again.
   Full evidence: run with --details.
+
+  Marks: ok ✓, failed or change ✗, not judged ?, not applicable or held -,
+         information, conditional or not prescribed ·, check !, warning *
+  Terms: AP access point, EIRP effective isotropic radiated power,
+         DFS dynamic frequency selection, CAC channel availability check,
+         SNR signal-to-noise ratio
 ```
 
 Add `--details` for the complete per-band evidence that the next section reads:
@@ -403,14 +411,14 @@ The report is built per access point and band. The first access point shows the 
   2.4 GHz  (channel 6 (auto), width 20 MHz, TX 17 dBm (auto, configured 6 dBm is stale); max 23 dBm
            (model maximum; no per-channel limits reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -70 dBm n=3 offset -12 dB
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -70 dBm                3         -12 dB
 […]
   5 GHz  (channel 44 (auto), width 80 MHz, TX 20 dBm (auto, configured 19 dBm is stale); max 23 dBm
          (model maximum; no per-channel limits reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -72 dBm n=3 offset -3 dB *
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -72 dBm                3          -3 dB *
 
   · no power limit stands behind the model maximum 23 dBm (no per-channel limits reported); the
     radio has not demonstrated power above 20 dBm on this channel
@@ -420,13 +428,13 @@ The report is built per access point and band. The first access point shows the 
                                headroom above the demonstrated power is unverified: the access point
                                may hold it at the channel's regulatory limit; re-run to see the
                                power it runs
-        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field
+        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field
     · Minimum RSSI             disabled (if enabled: -78 dBm on the uplink)
 ```
 
 - **TX and `max`**: the radio's effective transmit power is what counts. In automatic mode the configured value is stale, so the tool judges the effective one and phrases a change as "set to Custom, N dBm". The text after `max` says where the ceiling comes from: nothing (the radio demonstrated it), `reported by the access point` (the limits the access point's own radio table reports for the occupied channels, minus the antenna gain), or `model maximum` with the reason no limit was usable (for example an access point whose driver reports no per-channel limits). Only a demonstrated ceiling has been seen on this channel; a raise above the running power is a trial in the other two cases.
-- **Neighbour table**: `RSSI @ neighbour` is how strongly the neighbour hears this access point's beacons, the median of `n` readings taken on this access point's channel. `offset` is the two receivers' disagreement after the power difference; from 5 dB on the report adds a line saying that one reads systematically high or low. `*` marks a pair that stays outside the corridor even after the recommended change, `°` one that is outside now and inside after it, and `~` a reading predicted from the opposite direction because the neighbour did not hear this access point.
-- **Recommendations**: `✗` is a change to make, with the UniFi path under it; `✓` confirms the current value; `-` is a decision without a change; `·` is information. Findings under a band are marked `*` (warning), `!` (worth checking) and `·` (information). A disabled Minimum RSSI is shown with the value to use if you enable it.
+- **Neighbor table**: `RSSI @ neighbor` is how strongly the neighbor hears this access point's beacons, the median of the `readings` taken on this access point's channel. `receiver diff` is the two receivers' disagreement after the power difference; from 5 dB on the report adds a line saying that one reads systematically high or low. `*` marks a pair that stays outside the corridor even after the recommended change, `°` one that is below the corridor now and lifted to its lower edge or above by it, and `~` a reading predicted from the opposite direction because the neighbor did not hear this access point.
+- **Recommendations**: `✗` is a change to make, with the UniFi path under it; `✓` confirms the current value; `-` is a decision without a change; `·` is information or, for a disabled Minimum RSSI, the value to use if you enable it. Findings under a band are marked `*` (warning), `!` (worth checking) and `·` (information).
 - **`regulatory cap`**: the radio runs below its configured power, so the lower power is its verified maximum.
 
 Two situations deserve a closer look. A pair that is below the cell edge even at the radio's effective maximum cannot be fixed with power:
@@ -436,11 +444,11 @@ Two situations deserve a closer look. A pair that is below the cell edge even at
   5 GHz  (channel 60, DFS (CAC 60 s), width 80 MHz, TX 18 dBm (configured 24 dBm, regulatory cap);
          max 18 dBm)
 […]
-  * the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm;
-    modelled: verify with clients, then add an access point or accept [AP-1, AP-3]
+  * the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modeled:
+    verify with clients, then add an access point or accept the gap [AP-1, AP-3]
 ```
 
-A neighbour that is not heard at all, in either direction, at the maximum power is a placement question:
+A neighbor that is not heard at all, in either direction, at the maximum power is a placement question:
 
 <!-- source: golden -->
 ```text
@@ -448,18 +456,18 @@ A neighbour that is not heard at all, in either direction, at the maximum power 
     verify with clients, then reposition or add an access point [AP-4]
 
   Recommendations:
-    - Transmit Power           23 dBm, no change: at the effective maximum, neighbour unsighted
+    - Transmit Power           23 dBm, no change: at the effective maximum, neighbor unsighted
 ```
 
-A band whose scan comes back empty is reported as such. What is missing is that radio's own readings of its neighbours and its channel evidence; a power verdict that rests on a neighbour's measurement of it stands:
+A band whose scan comes back empty is reported as such. What is missing is that radio's own readings of its neighbors and its channel evidence; a power verdict that rests on a neighbor's measurement of it stands:
 
 <!-- source: golden -->
 ```text
-  * the scan saw nothing on this band, so its readings of its neighbours and its channel evidence
-    are missing; restart the radio or the access point to restore it [AP-3]
+  * the scan saw nothing on this band, so its readings of its neighbors and its channel evidence are
+    missing; restart the radio or the access point to restore it [AP-3]
 ```
 
-The end of the report summarises the site:
+The end of the report summarizes the site:
 
 <!-- source: golden -->
 ```text
@@ -467,11 +475,11 @@ The end of the report summarises the site:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   AP-1, AP-2, AP-3, AP-4
-  ! 5 GHz: AP-3 and AP-4: no reading in either direction (AP-4: not sighted; AP-3: not sighted)
+  ! 5 GHz: AP-3 and AP-4: no reading in either direction (not sighted)
 
   4 pending setting change(s) (4 transmit power) and 6 failed WLAN check(s). After applying changes,
-    run the tool again.
-  Partial result (band empty); the exit code says so.
+  run the tool again.
+  Partial result (band empty).
 ```
 
 A partial result ends with exit code 6; the [README](../README.md#exit-codes) lists every code.
@@ -479,6 +487,6 @@ A partial result ends with exit code 6; the [README](../README.md#exit-codes) li
 ## 7. Apply and Re-Run
 
 1. Fix the WLAN deviations first: they are quick and independent of the RF settings. A WLAN you do not want checked belongs out of `wlans:`, not in the controller's settings.
-2. Change the transmit power as recommended. On a band the report marks as empty, restart that radio or access point and re-run to restore its own readings; a neighbour's measurement of it still carries the recommendation. The Roaming Assistant threshold and the Minimum RSSI follow the effective power, so apply the power changes first and re-run before you touch them.
+2. Change the transmit power as recommended. On a band the report marks as empty, restart that radio or access point and re-run to restore its own readings; a neighbor's measurement of it still carries the recommendation. The Handoff Suggestions (802.11v) threshold and the Minimum RSSI follow the effective power, so apply the power changes first and re-run before you touch them.
 3. Re-run `unifiwifioptimizer run` and repeat until the recommendations stop changing.
 4. Re-test with real clients. The report works from controller configuration and access-point-to-access-point readings; it cannot see non-WiFi interference or what a client experiences.

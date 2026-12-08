@@ -78,7 +78,7 @@ def test_mlo_advisory_fires_for_a_transition_mode_whatever_its_pmf() -> None:
     assert message is not None and message.startswith("MLO requires WPA3-only + PMF Required")
 
 
-def test_mlo_advisory_names_unknowns_and_unrecognised_pairs_instead_of_guessing() -> None:
+def test_mlo_advisory_names_unknowns_and_unrecognized_pairs_instead_of_guessing() -> None:
     finding = mlo_requires_wpa3_pmf(profile(), wlan(mlo_enabled=True))
     assert finding is not None and "current: unknown/unknown" in finding.message
     odd = mlo_requires_wpa3_pmf(profile(), wlan(mlo_enabled=True, security="wep", wpa_mode="wpa2", pmf_mode="required"))
@@ -117,7 +117,7 @@ def test_pmf_matches_protocol_follows_the_specification_per_protocol() -> None:
     assert finding("wpaeap", True, False, "optional") is not None and finding("wpaeap", True, True, "optional") is None
     for pmf in ("disabled", "optional", "required"):
         assert finding("wpapsk", False, False, pmf) is None and finding("wpaeap", False, False, pmf) is None
-    # Nothing to say without both facts, or with an unrecognised pair.
+    # Nothing to say without both facts, or with an unrecognized pair.
     assert pmf_matches_protocol(profile(), wlan(security="open", wpa3_support=True)) is None
     assert pmf_matches_protocol(profile(), wlan(pmf_mode="required")) is None
     assert pmf_matches_protocol(profile(), wlan(security="wep", wpa_mode="wpa2", pmf_mode="required")) is None

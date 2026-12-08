@@ -13,16 +13,17 @@ from unifiwifioptimizer.rf.settings import RfSettings
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SiteAnalysisInput:
-    """`scan` is what the site's scan produced, or says why there is none (skipped by the run, or no neighbour
-    pair configured). `neighbours` is the operator's adjacency as configured (one direction is enough; the
-    analysis symmetrises it)."""
+    """`scan` is what the site's scan produced, or says why there is none (skipped by the run, or no neighbor
+    pair configured). `neighbors` is the operator's adjacency as configured (one direction is enough; the
+    analysis symmetrizes it)."""
 
     snapshot: SiteSnapshot
     scan: ScanInput
-    neighbours: Mapping[str, frozenset[str]]
+    neighbors: Mapping[str, frozenset[str]]
     environment: PathLossModel
     rf: RfSettings
     scan_passes: int
+    tool_version: str
     wlan_profiles: Mapping[str, str]
     profiles: ProfileSet
     extended: bool = False

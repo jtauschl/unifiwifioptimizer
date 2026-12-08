@@ -1,6 +1,7 @@
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Site       default  (Site-1), 2026-10-12T20:00+00:00
+  Site       default  (Site-1)
+  Report     2026-10-12T20:00+00:00, unifiwifioptimizer 0.5.0
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -11,7 +12,7 @@
                                            points is missing where roaming needs it)
     ✓ Radio Band                           2.4 GHz, 5 GHz
     ✓ Fast Roaming (802.11r)               Enabled
-    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbour AP-4
+    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbor AP-4
                                            (not sighted) (+1 more: --details)
     ✓ Minimum Data Rate Mode               Manual
     ✓ Minimum Data Rate 2.4 GHz            12 Mbps
@@ -44,7 +45,7 @@
     ✓ BSS Transition                       Enabled
     ✓ UAPSD                                Disabled
     · MAC Address Filter                   Disabled (not set by profile: adds little security and
-                                           locks out clients that randomise their MAC address)
+                                           locks out clients that randomize their MAC address)
     · RADIUS MAC Authentication            Disabled (not set by profile: admits devices by MAC
                                            address through RADIUS; a deployment choice)
     · WiFi Speed Limit                     Off (not set by profile: caps each client's rate on this
@@ -133,7 +134,7 @@
     · Channel Width                      80 MHz
     · Channel                            104, DFS; plan unavailable
     - Transmit Power                     Custom, 23 dBm (effective 23 dBm, EIRP 26 dBm); no change:
-                                         at the effective maximum, neighbour unsighted
+                                         at the effective maximum, neighbor unsighted
     · Minimum RSSI                       disabled (if enabled: -81 dBm on the uplink)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -154,23 +155,29 @@
     · Channel Width                      80 MHz
     · Channel                            40; plan unavailable
     - Transmit Power                     Custom, 24 dBm (effective 18 dBm, EIRP 23 dBm); no change:
-                                         at the effective maximum, neighbour unsighted
+                                         at the effective maximum, neighbor unsighted
     · Minimum RSSI                       disabled (if enabled: -76 dBm on the uplink)
 
   Notes:
     * 5 GHz coverage/roaming gaps: AP-1 / AP-2, AP-2 / AP-3, AP-3 / AP-4; verify with clients.
-    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbours and its
+    * AP-4 2.4 GHz: the scan saw nothing on this band, so its readings of its neighbors and its
       channel evidence are missing; restart the radio or the access point to restore it [AP-3]
 
   Data quality:
-    Scan: 4 APs, 12/12 passes successful.
-    Partial result (band empty); the exit code says so.
+    Scan: 12/12 AP scans successful (access points: 4, passes: 3).
+    Partial result (band empty).
     WLAN checks that could not be evaluated: Handoff Suggestions (802.11v).
-    3 neighbour links are configured in one direction; both are evaluated.
+    3 neighbor links are configured in one direction; both are evaluated.
     Channel plan unavailable (2.4 GHz, 5 GHz): Channel AI manages an automatic radio
     AP beacon readings do not establish client roaming or channel airtime.
 
   4 pending setting change(s) (4 transmit power) and 6 failed WLAN check(s). After applying changes,
-    run the tool again.
+  run the tool again.
   Full evidence: run with --details.
+
+  Marks: ok ✓, failed or change ✗, not judged ?, not applicable or held -,
+         information, conditional or not prescribed ·, check !, warning *
+  Terms: AP access point, EIRP effective isotropic radiated power,
+         DFS dynamic frequency selection, CAC channel availability check,
+         SNR signal-to-noise ratio
 

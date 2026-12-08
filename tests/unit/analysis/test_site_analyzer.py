@@ -1,4 +1,4 @@
-"""The site analyzer end to end on the anonymised site: ordering, offline and unparsable access points, the
+"""The site analyzer end to end on the anonymized site: ordering, offline and unparsable access points, the
 scan-status findings and partial reasons, the pending count, the mesh guard, the roaming seam."""
 
 from collections import Counter
@@ -11,7 +11,7 @@ from unifiwifioptimizer.analysis.site_analyzer import _band_scan_findings, analy
 from unifiwifioptimizer.domain.analysis import (
     BandTxOutcome,
     MissingReason,
-    NeighbourMarker,
+    NeighborMarker,
     PartialReason,
     ReadingSource,
     WlanRoamingStatus,
@@ -19,7 +19,7 @@ from unifiwifioptimizer.domain.analysis import (
 from unifiwifioptimizer.domain.models import Band, ClientSighting, FieldProblem, UnparsableDevice
 from unifiwifioptimizer.domain.report import (
     TX_POWER,
-    NeighbourRow,
+    NeighborRow,
     Recommendation,
     RecommendationKind,
     ScanState,
@@ -96,7 +96,7 @@ def test_the_golden_site_outcomes_and_counts_are_pinned() -> None:
     assert (
         one_2g.outcome is BandTxOutcome.IN_CORRIDOR and one_2g.recommendations[0].kind is RecommendationKind.CONFIRMED
     )
-    assert one_2g.recommendations[0].current_mode is not None and one_2g.neighbours[0].samples == 3
+    assert one_2g.recommendations[0].current_mode is not None and one_2g.neighbors[0].samples == 3
     # AP-3 5 GHz: AP-4 missed both ways, radio at its configured maximum 23 → coverage gap, held.
     three_5g = band_of(GOLDEN, "AP-3", Band.GHZ_5)
     assert three_5g.outcome is BandTxOutcome.NO_SIGHTING and "coverage_gap" in codes(three_5g.findings)
@@ -105,7 +105,7 @@ def test_the_golden_site_outcomes_and_counts_are_pinned() -> None:
     four_2g = band_of(GOLDEN, "AP-4", Band.GHZ_2)
     assert "radio_restart_suggested" in codes(four_2g.findings)
     three_2g = band_of(GOLDEN, "AP-3", Band.GHZ_2)
-    at_four = next(row for row in three_2g.neighbours if row.peer == "AP-4")
+    at_four = next(row for row in three_2g.neighbors if row.peer == "AP-4")
     assert at_four.reason is MissingReason.PEER_SCAN_EMPTY and at_four.source is ReadingSource.RECIPROCITY
     assert GOLDEN.partial_reasons == (PartialReason.BAND_EMPTY,) and GOLDEN.partial
     assert statuses(GOLDEN) == Counter(
@@ -137,7 +137,7 @@ def test_the_roaming_seam_feeds_the_compliance_check_and_flags_pending_tx() -> N
     assert roaming_check.status.value == "incomplete"
 
 
-def test_an_offline_access_point_gets_one_line_no_bands_and_explains_its_neighbours_misses() -> None:
+def test_an_offline_access_point_gets_one_line_no_bands_and_explains_its_neighbors_misses() -> None:
     inp = golden_input()
     offline = with_ap(inp.snapshot, replace(ap_named(inp.snapshot, "AP-2"), state_code=0))
     problems = (
@@ -165,12 +165,12 @@ def test_an_offline_access_point_gets_one_line_no_bands_and_explains_its_neighbo
     # Only the offline AP's stats problems are dropped; its other problem and the connected AP's stay.
     assert [p.path for p in report.field_problems] == ["$.data[3].x", "$.data[5].radio_table_stats[0].channel"]
     one_2g = band_of(report, "AP-1", Band.GHZ_2)
-    (row,) = one_2g.neighbours
-    assert row.reason is MissingReason.PEER_OFFLINE and one_2g.outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOUR
+    (row,) = one_2g.neighbors
+    assert row.reason is MissingReason.PEER_OFFLINE and one_2g.outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOR
     assert "peers_not_evaluated" in codes(one_2g.findings)
 
 
-def test_other_states_and_missing_states_are_analysed_normally() -> None:
+def test_other_states_and_missing_states_are_analyzed_normally() -> None:
     inp = golden_input()
     upgrading = with_ap(inp.snapshot, replace(ap_named(inp.snapshot, "AP-2"), state_code=4))
     report = analyze_site(replace(inp, snapshot=upgrading))
@@ -188,7 +188,7 @@ def test_unparsable_and_unknown_access_points_are_partial_and_named_once() -> No
         unparsable_devices=(UnparsableDevice(mac="02:00:00:00:00:77", name="Ghost", reason="$.data[9].ip: missing"),),
     )
     report = analyze_site(
-        replace(inp, snapshot=snap, neighbours={**inp.neighbours, "AP-4": frozenset({"Ghost", "Phantom"})})
+        replace(inp, snapshot=snap, neighbors={**inp.neighbors, "AP-4": frozenset({"Ghost", "Phantom"})})
     )
     site_codes = codes(report.site_findings)
     assert site_codes.count("ap_unparsable") == 1 and site_codes.count("ap_not_found") == 1
@@ -216,12 +216,12 @@ def test_dfs_wait_skips_the_band_with_an_info_and_the_peers_miss_is_explained() 
         and "600 s" in two_5g.findings[0].message
     )
     assert two_5g.recommendations == ()
-    # AP-2's own rows explain its misses by its own check; its neighbours still hold their measured readings.
-    assert [(row.peer, row.rssi_dbm, row.reason) for row in two_5g.neighbours] == [
+    # AP-2's own rows explain its misses by its own check; its neighbors still hold their measured readings.
+    assert [(row.peer, row.rssi_dbm, row.reason) for row in two_5g.neighbors] == [
         ("AP-1", None, MissingReason.SELF_DFS_WAIT),
         ("AP-3", None, MissingReason.SELF_DFS_WAIT),
     ]
-    at_one = next(row for row in band_of(report, "AP-1", Band.GHZ_5).neighbours if row.peer == "AP-2")
+    at_one = next(row for row in band_of(report, "AP-1", Band.GHZ_5).neighbors if row.peer == "AP-2")
     assert at_one.rssi_dbm == -72 and at_one.reason is None
 
 
@@ -302,8 +302,8 @@ def test_access_points_sharing_a_name_are_named_with_their_macs_and_left_out() -
     assert PartialReason.AP_NAME_DUPLICATE in report.partial_reasons and "ap_not_found" not in codes(
         report.site_findings
     )
-    # The configured neighbour AP-3 is an unknown, blocking peer for AP-2 and AP-4, not a reading.
-    at_two = next(row for row in band_of(report, "AP-2", Band.GHZ_5).neighbours if row.peer == "AP-3")
+    # The configured neighbor AP-3 is an unknown, blocking peer for AP-2 and AP-4, not a reading.
+    at_two = next(row for row in band_of(report, "AP-2", Band.GHZ_5).neighbors if row.peer == "AP-3")
     assert at_two.rssi_dbm is None and at_two.reason is MissingReason.PEER_UNKNOWN
     assert report.scan.unknown_names == ()
 
@@ -311,7 +311,7 @@ def test_access_points_sharing_a_name_are_named_with_their_macs_and_left_out() -
 def test_skipping_the_scan_leaves_the_controller_side_and_one_info() -> None:
     report = analyze_site(golden_input(skip_scan=True))
     assert codes(report.site_findings)[0] == "scan_skipped" and report.scan.state is ScanState.SKIPPED
-    assert set(codes(report.site_findings)) == {"scan_skipped", "neighbours_asymmetric"}
+    assert set(codes(report.site_findings)) == {"scan_skipped", "neighbors_asymmetric"}
     assert all(b.outcome is BandTxOutcome.SCAN_SKIPPED for ap in report.aps for b in ap.bands)
     assert report.recommendations == () and report.partial_reasons == ()
     assert report.compliance.evaluations and report.roaming
@@ -338,15 +338,15 @@ def test_the_mesh_guard_covers_child_and_parent_and_names_an_unresolved_parent()
                     assert not (rec.setting == "tx_power" and rec.current is not None and rec.recommended < rec.current)
 
 
-def test_asymmetric_neighbours_are_evaluated_both_ways_and_named() -> None:
+def test_asymmetric_neighbors_are_evaluated_both_ways_and_named() -> None:
     inp = golden_input()
-    report = analyze_site(replace(inp, neighbours={"AP-1": frozenset({"AP-2"}), "AP-3": frozenset({"AP-2", "AP-4"})}))
-    pairs = [(f.subject, f.peers) for f in report.site_findings if f.code == "neighbours_asymmetric"]
+    report = analyze_site(replace(inp, neighbors={"AP-1": frozenset({"AP-2"}), "AP-3": frozenset({"AP-2", "AP-4"})}))
+    pairs = [(f.subject, f.peers) for f in report.site_findings if f.code == "neighbors_asymmetric"]
     assert pairs == [("AP-1", ("AP-2",)), ("AP-3", ("AP-2",)), ("AP-3", ("AP-4",))]
-    assert [c.peer for c in band_of(report, "AP-2", Band.GHZ_2).neighbours] == ["AP-1", "AP-3"]
+    assert [c.peer for c in band_of(report, "AP-2", Band.GHZ_2).neighbors] == ["AP-1", "AP-3"]
     # A pair with an unknown name is reported as `ap_not_found` only, not as asymmetric on top.
-    ghost = analyze_site(replace(inp, neighbours={**inp.neighbours, "AP-4": frozenset({"Ghost"})}))
-    asymmetric = [f for f in ghost.site_findings if f.code == "neighbours_asymmetric"]
+    ghost = analyze_site(replace(inp, neighbors={**inp.neighbors, "AP-4": frozenset({"Ghost"})}))
+    asymmetric = [f for f in ghost.site_findings if f.code == "neighbors_asymmetric"]
     assert "ap_not_found" in codes(ghost.site_findings) and not any("Ghost" in f.peers for f in asymmetric)
 
 
@@ -409,11 +409,11 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
         BandTxOutcome.COVERAGE_GAP,
         BandTxOutcome.NO_SIGHTING,
     )
-    assert next(r for r in one_5g.neighbours if r.peer == "AP-2").marker is NeighbourMarker.BELOW_UNFIXABLE
+    assert next(r for r in one_5g.neighbors if r.peer == "AP-2").marker is NeighborMarker.BELOW_UNFIXABLE
     for band in (one_5g, two_5g, three_5g):
         advisory = next(f for f in band.findings if f.code == "min_rssi_without_alternative")
         assert advisory.severity is Severity.ADVISORY
-        assert "the weakest neighbour stays below FLOOR-5g even at the effective maximum" in advisory.message
+        assert "the weakest neighbor stays below FLOOR-5g even at the effective maximum" in advisory.message
         assert "min_rssi_before_roaming" not in codes(band.findings)
     # The late trigger: AP-1 (20 dBm, heard at -66) and AP-2 (23 dBm, heard at -80) alone broadcast the WLAN.
     # AP-2's floor-clamped uplink value -83 is below what the controller accepts, so the WLAN threshold is -80;
@@ -429,8 +429,8 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
             "AP-2": [hears(pair, "AP-2", **{"AP-1": {Band.GHZ_2: -70, Band.GHZ_5: -66}})],
         },
     )
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
-    late = analyze_site(replace(inp, snapshot=pair, scan=scan, neighbours=neighbours))
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    late = analyze_site(replace(inp, snapshot=pair, scan=scan, neighbors=neighbors))
     (target,) = late.roaming
     assert (target.status, target.threshold_dbm, target.limiting) == (WlanRoamingStatus.OK, -80, ("AP-2",))
     assert target.derived_dbm == -83
@@ -439,7 +439,7 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
     assert "min_rssi_without_alternative" not in codes(band_of(late, "AP-1", Band.GHZ_5).findings)
     # No hint while the threshold is below -70; a 30 dBm client raises it to -68.
     assert "roaming_threshold_above_guidance" not in codes(late.site_findings)
-    high_rf = replace(inp, snapshot=pair, scan=scan, neighbours=neighbours, rf=RfSettings(client_tx_dbm=30))
+    high_rf = replace(inp, snapshot=pair, scan=scan, neighbors=neighbors, rf=RfSettings(client_tx_dbm=30))
     (hint,) = [f for f in analyze_site(high_rf).site_findings if f.code == "roaming_threshold_above_guidance"]
     assert (hint.subject, hint.severity) == ("SSID-1", Severity.INFO)
     assert "-68 dBm" in hint.message and "-70 dBm" in hint.message
@@ -451,7 +451,7 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
     ):
         assert "roaming_threshold_above_guidance" not in codes(analyze_site(quiet_input).site_findings)
     # Both heard inside the corridor: the WLAN threshold (-75, AP-2's uplink value) fires at -70 on AP-1's
-    # downlink and at -67 on AP-2's, both above the -72 targets, and no neighbour is out of reach: no advisory.
+    # downlink and at -67 on AP-2's, both above the -72 targets, and no neighbor is out of reach: no advisory.
     both = with_ap(pair, with_radio(ap_named(pair, "AP-2"), Band.GHZ_5, min_rssi_enabled=True, min_rssi_dbm=-80))
     scan = site_scan(
         both,
@@ -460,7 +460,7 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
             "AP-2": [hears(both, "AP-2", **{"AP-1": {Band.GHZ_2: -70, Band.GHZ_5: -66}})],
         },
     )
-    quiet = analyze_site(replace(inp, snapshot=both, scan=scan, neighbours=neighbours))
+    quiet = analyze_site(replace(inp, snapshot=both, scan=scan, neighbors=neighbors))
     (target,) = quiet.roaming
     assert (target.status, target.threshold_dbm) == (WlanRoamingStatus.OK, -75)
     for name in ("AP-1", "AP-2"):
@@ -471,19 +471,19 @@ def test_the_min_rssi_advisories_fire_on_a_structural_gap_and_on_a_late_wlan_tri
         assert "min_rssi_without_alternative" not in codes(band.findings)
 
 
-def test_min_rssi_without_a_configured_neighbour_gets_the_advisory_and_an_unconfigured_ap_none() -> None:
+def test_min_rssi_without_a_configured_neighbor_gets_the_advisory_and_an_unconfigured_ap_none() -> None:
     inp = replace(golden_input(), rf=RfSettings(client_tx_dbm=15))
     snap = inp.snapshot
     for name in ("AP-1", "AP-3"):
         for band in (Band.GHZ_2, Band.GHZ_5):
             snap = with_ap(snap, with_radio(ap_named(snap, name), band, min_rssi_enabled=True, min_rssi_dbm=-80))
-    # AP-1 is configured with no neighbour at all; AP-3 is absent from the configuration.
-    neighbours = {"AP-1": frozenset(), "AP-2": frozenset({"AP-4"}), "AP-4": frozenset({"AP-2"})}
-    report = analyze_site(replace(inp, snapshot=snap, neighbours=neighbours))
+    # AP-1 is configured with no neighbor at all; AP-3 is absent from the configuration.
+    neighbors = {"AP-1": frozenset(), "AP-2": frozenset({"AP-4"}), "AP-4": frozenset({"AP-2"})}
+    report = analyze_site(replace(inp, snapshot=snap, neighbors=neighbors))
     for band in (Band.GHZ_2, Band.GHZ_5):
         alone = band_of(report, "AP-1", band)
         finding = next(f for f in alone.findings if f.code == "min_rssi_without_alternative")
-        assert "no neighbour is configured on this band" in finding.message
+        assert "no neighbor is configured on this band" in finding.message
         assert "min_rssi_without_alternative" not in codes(band_of(report, "AP-3", band).findings)
     assert not next(ap for ap in report.aps if ap.name == "AP-3").configured
 
@@ -614,7 +614,7 @@ def _empty_band_text(model: str | None, firmware: str | None, band: Band) -> str
 
 
 GENERIC_EMPTY = (
-    "the scan saw nothing on this band, so its readings of its neighbours and its channel evidence are missing; "
+    "the scan saw nothing on this band, so its readings of its neighbors and its channel evidence are missing; "
     "restart the radio or the access point to restore it"
 )
 
@@ -647,7 +647,7 @@ def test_every_other_empty_band_keeps_the_generic_text(model: str | None, firmwa
     assert _empty_band_text(model, firmware, band) == GENERIC_EMPTY
 
 
-def test_a_radios_power_verdict_rests_on_its_neighbours_readings_not_on_its_own_band_scan() -> None:
+def test_a_radios_power_verdict_rests_on_its_neighbors_readings_not_on_its_own_band_scan() -> None:
     # AP-4's 2.4 GHz scan is `empty` in the golden site. AP-3 measured AP-4 there, so AP-4's verdict is the same with
     # a working own scan; only AP-3's reading of AP-4 changes, from a reciprocity estimate to a measurement.
     empty = golden_input()
@@ -673,9 +673,9 @@ def test_a_radios_power_verdict_rests_on_its_neighbours_readings_not_on_its_own_
 
     assert verdict(empty) == verdict(working) and verdict(empty).kind is RecommendationKind.CHANGE
 
-    def of_ap_4(inp: SiteAnalysisInput) -> NeighbourRow:
-        rows: list[NeighbourRow] = [
-            r for r in band_of(analyze_site(inp), "AP-3", Band.GHZ_2).neighbours if r.peer == "AP-4"
+    def of_ap_4(inp: SiteAnalysisInput) -> NeighborRow:
+        rows: list[NeighborRow] = [
+            r for r in band_of(analyze_site(inp), "AP-3", Band.GHZ_2).neighbors if r.peer == "AP-4"
         ]
         (row,) = rows
         return row
@@ -700,7 +700,7 @@ def test_the_interface_down_finding_names_the_toggle_the_scan_ran_with() -> None
         ]
         return messages[0]
 
-    lost = ", so its readings of its neighbours and its channel evidence are missing"
+    lost = ", so its readings of its neighbors and its channel evidence are missing"
     assert message(False) == (
         "the scan interface is down and `scan_interface_toggle` is off; enable it to let the scan bring it up" + lost
     )

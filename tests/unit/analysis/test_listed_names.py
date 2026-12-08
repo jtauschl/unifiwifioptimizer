@@ -20,7 +20,7 @@ from unifiwifioptimizer.analysis.channels import (
     _reuse_infeasible_text,
     _reuse_remedy,
     _reuse_supply,
-    analyse_channels,
+    analyze_channels,
 )
 from unifiwifioptimizer.analysis.listing import MAX_LISTED_NAMES, listed
 from unifiwifioptimizer.analysis.neighbors import PeerReading
@@ -28,7 +28,7 @@ from unifiwifioptimizer.analysis.site_analyzer import _shared_name_text, analyze
 from unifiwifioptimizer.analysis.txpower import (
     BandTxResult,
     _coverage_gap_text,
-    _no_neighbour_evaluable_text,
+    _no_neighbor_evaluable_text,
     _no_sighting_reason,
     _not_evaluated_text,
     _reason_text,
@@ -109,12 +109,12 @@ PRODUCERS: dict[str, tuple[Producer, str]] = {
         lambda n: _too_strong_text(-100, names(n), NAME, 1000),
         "or accept the overlap",
     ),
-    "no neighbour evaluable": (lambda n: _no_neighbour_evaluable_text(cells(n)), ")"),
+    "no neighbor evaluable": (lambda n: _no_neighbor_evaluable_text(cells(n)), ")"),
     "reduction blocked": (lambda n: _reduction_blocked_text(cells(n)), ")"),
     "not evaluated": (lambda n: _not_evaluated_text(cells(n)), ")"),
     "shared name": (
         lambda n: _shared_name_text([f"02:00:00:00:{index // 256:02x}:{index % 256:02x}" for index in range(n)]),
-        "none of them is analysed — rename them",
+        "none of them is analyzed — rename them",
     ),
 }
 
@@ -153,7 +153,7 @@ def test_the_longest_sentence_would_not_fit_with_six_names(monkeypatch: pytest.M
     assert len(longest[1][0](MANY)) > SENTENCE_MAX, longest[0]
 
 
-def test_the_reasons_of_the_neighbour_cells_are_listed_by_count() -> None:
+def test_the_reasons_of_the_neighbor_cells_are_listed_by_count() -> None:
     text = _reason_text(cells(MANY))
     assert text.count(LONGEST_REASON.words) == MAX_LISTED_NAMES
     assert text.endswith(f"and {MANY - MAX_LISTED_NAMES} more")
@@ -193,12 +193,12 @@ def message_of(analysis: ChannelAnalysis, code: str, subject: str) -> str:
     return next(f.message for f in analysis.findings if f.code == code and f.subject == subject)
 
 
-def test_fixed_overlap_lists_five_configured_neighbours_and_counts_the_rest() -> None:
+def test_fixed_overlap_lists_five_configured_neighbors_and_counts_the_rest() -> None:
     snapshot = crowd(8)
     fixed = with_ap(
         snapshot, with_stats(with_radio(ap_named(snapshot, "AP-2"), Band.GHZ_2, channel=6), Band.GHZ_2, channel=6)
     )
-    analysis = analyse_channels(fixed, None, {"AP-2": frozenset(peers_of(fixed))}, channel_ai(fixed, enabled=False))
+    analysis = analyze_channels(fixed, None, {"AP-2": frozenset(peers_of(fixed))}, channel_ai(fixed, enabled=False))
     message = message_of(analysis, "channel_overlap", "AP-2")
     assert "PEER-0, PEER-1, PEER-2, PEER-3, PEER-4 and 3 more" in message and "PEER-5" not in message
     assert message.endswith("free candidates: 1, 11")
@@ -207,9 +207,9 @@ def test_fixed_overlap_lists_five_configured_neighbours_and_counts_the_rest() ->
 def test_auto_overlap_lists_five_peers_and_counts_the_rest_with_and_without_channel_ai() -> None:
     snapshot = crowd(8, auto=True)
     adjacency = {"AP-1": frozenset(peers_of(snapshot))}
-    managed = analyse_channels(snapshot, None, adjacency, channel_ai(snapshot, enabled=True))
+    managed = analyze_channels(snapshot, None, adjacency, channel_ai(snapshot, enabled=True))
     assert "PEER-4 and 3 more under Channel AI" in message_of(managed, "channel_ai_overlap", "AP-1")
-    unmanaged = analyse_channels(snapshot, None, adjacency, channel_ai(snapshot, enabled=False))
+    unmanaged = analyze_channels(snapshot, None, adjacency, channel_ai(snapshot, enabled=False))
     assert "PEER-4 and 3 more; nothing manages this layout" in message_of(unmanaged, "pin_channels", "AP-1")
 
 
@@ -218,7 +218,7 @@ def test_heard_cochannel_lists_five_access_points_and_counts_the_rest() -> None:
     scan = site_scan(
         snapshot, {"AP-3": [hears(snapshot, "AP-3", **{name: {Band.GHZ_2: -60} for name in peers_of(snapshot)})]}
     )
-    analysis = analyse_channels(snapshot, scan, {}, channel_ai(snapshot, enabled=False))
+    analysis = analyze_channels(snapshot, scan, {}, channel_ai(snapshot, enabled=False))
     message = message_of(analysis, "cochannel_heard", "AP-3")
     assert "by PEER-0, PEER-1, PEER-2, PEER-3, PEER-4 and 3 more: both defer to each other" in message
 
@@ -230,7 +230,7 @@ def test_reuse_infeasible_lists_five_access_points_and_counts_the_rest() -> None
         scanner: [hears(snapshot, scanner, **{other: {Band.GHZ_2: -60} for other in members if other != scanner})]
         for scanner in members
     }
-    analysis = analyse_channels(snapshot, site_scan(snapshot, passes), {}, channel_ai(snapshot, enabled=False))
+    analysis = analyze_channels(snapshot, site_scan(snapshot, passes), {}, channel_ai(snapshot, enabled=False))
     (advisory,) = (f for f in analysis.findings if f.code == "channel_reuse_infeasible" and f.band is Band.GHZ_2)
     assert advisory.message.startswith(
         "8 access points that hear each other (AP-1, AP-2, PEER-0, PEER-1, PEER-2 and 3 more)"
@@ -251,7 +251,7 @@ def test_access_points_sharing_a_name_are_listed_by_their_macs_by_count() -> Non
     report = analyze_site(replace(inp, snapshot=replace(inp.snapshot, access_points=snap.access_points)))
     duplicate = next(f for f in report.site_findings if f.code == "ap_name_duplicate")
     assert (
-        "and 2 more) ; none" not in duplicate.message and "and 2 more); none of them is analysed" in duplicate.message
+        "and 2 more) ; none" not in duplicate.message and "and 2 more); none of them is analyzed" in duplicate.message
     )
 
 
@@ -284,12 +284,12 @@ TX_SCENARIOS: dict[str, tuple[Callable[[int], BandTxResult], str, str]] = {
         "recommendation",
         " more",
     ),
-    "no neighbour evaluable": (
+    "no neighbor evaluable": (
         lambda n: run(custom("AP-3", Band.GHZ_5, 15, max_tx=23), with_peers("blocking", n)),
         "peers_not_evaluated",
         " more)",
     ),
-    "neighbours not evaluated beside a both-way miss": (
+    "neighbors not evaluated beside a both-way miss": (
         lambda n: run(
             custom("AP-3", Band.GHZ_5, 15, max_tx=23),
             [missing("MISS", MissingReason.NOT_SIGHTED), *with_peers("blocking", n)],
@@ -319,7 +319,7 @@ TX_SCENARIOS: dict[str, tuple[Callable[[int], BandTxResult], str, str]] = {
 
 
 @pytest.mark.parametrize("label", TX_SCENARIOS)
-def test_the_transmit_power_decision_lists_a_thousand_neighbours_by_count(label: str) -> None:
+def test_the_transmit_power_decision_lists_a_thousand_neighbors_by_count(label: str) -> None:
     scenario, key, ending = TX_SCENARIOS[label]
     message = messages(scenario(MANY))[key]
     assert len(message) < SENTENCE_MAX and message.endswith(ending), message[-120:]

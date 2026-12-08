@@ -515,7 +515,7 @@ def test_endpoints_map_onto_the_parsers_and_report_unread_keys() -> None:
     assert by_endpoint == set(payloads)
     sites_counts = [(p, n) for e, p, n in observed if e.endswith("self/sites")]
     assert sites_counts == [("$.data[0]", 3), ("$.data[1]", 2)]
-    # Only modelled records are counted: the switches and the gateway at $.data[0..2] never reach the dump.
+    # Only modeled records are counted: the switches and the gateway at $.data[0..2] never reach the dump.
     device_counts = {p: n for e, p, n in observed if e.endswith("stat/device")}
     assert set(device_counts) == {"$.data[3]", "$.data[5]", "$.data[9]", "$.data[10]"}
     assert device_counts["$.data[3]"] == AP_UNREAD_KEYS

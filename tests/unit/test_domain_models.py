@@ -49,9 +49,9 @@ def stats(band: Band, observed_tx: int) -> RadioStats:
         width_mhz=20,
         extension_channel=0,
         observed_tx_dbm=observed_tx,
-        channel_utilisation_pct=None,
-        self_rx_utilisation_pct=None,
-        self_tx_utilisation_pct=None,
+        channel_utilization_pct=None,
+        self_rx_utilization_pct=None,
+        self_tx_utilization_pct=None,
         tx_retries_pct=None,
         satisfaction_pct=None,
         state="RUN",
@@ -115,7 +115,7 @@ def test_only_an_explicit_disconnected_state_is_offline() -> None:
     for code, state in ((0, DeviceState.DISCONNECTED), (4, DeviceState.OTHER), (11, DeviceState.OTHER)):
         ap = dataclasses.replace(connected, state_code=code)
         assert ap.state is state and ap.offline is (code == 0)
-    # An older controller without the field: analysed normally, never called offline.
+    # An older controller without the field: analyzed normally, never called offline.
     absent = dataclasses.replace(connected, state_code=None)
     assert absent.state is None and absent.offline is False
     assert ap.radio(Band.GHZ_6) is None

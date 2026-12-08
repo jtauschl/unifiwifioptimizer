@@ -44,7 +44,7 @@ def test_a_reading_exactly_on_a_corridor_edge_changes_nothing(weakest: int) -> N
 
 
 def test_a_reading_just_above_the_upper_edge_lowers_tx_by_four() -> None:
-    # Centre -73, reading -69: shift -4, applied.
+    # Center -73, reading -69: shift -4, applied.
     assert recommend_tx(10, 6, 23, -69, OBSTRUCTED) == TxRecommendation(recommended=6, uncapped=6)
 
 
@@ -166,13 +166,13 @@ def test_reverse_rssi_follows_reciprocity() -> None:
 
 
 @given(rssi, corridors)
-def test_shift_moves_the_weakest_reading_exactly_to_the_centre(weakest: int, corridor: Corridor) -> None:
+def test_shift_moves_the_weakest_reading_exactly_to_the_center(weakest: int, corridor: Corridor) -> None:
     assert weakest + tx_shift(weakest, corridor) == corridor.center
 
 
 @given(rssi, corridors)
 def test_a_shift_out_of_the_corridor_is_at_least_four_db(weakest: int, corridor: Corridor) -> None:
-    # An integer reading outside [low, low + 6] is at least 4 dB from the centre low + 3.
+    # An integer reading outside [low, low + 6] is at least 4 dB from the center low + 3.
     if not corridor.contains(weakest):
         assert abs(tx_shift(weakest, corridor)) >= 4
 
@@ -222,7 +222,7 @@ def test_a_reading_above_the_corridor_never_raises_tx(
 
 
 @given(tx_ranges(), rssi, corridors)
-def test_an_unclamped_recommendation_lands_the_reading_on_the_centre(
+def test_an_unclamped_recommendation_lands_the_reading_on_the_center(
     tx_range: tuple[int, int, int], weakest: int, corridor: Corridor
 ) -> None:
     current, min_tx, max_tx = tx_range

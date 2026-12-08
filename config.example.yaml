@@ -12,7 +12,7 @@ controller:
   #   ca_cert:          absolute path of a CA file that signed the controller's certificate
   # cert_fingerprint: "SHA256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA"
   # ca_cert: /etc/ssl/private-ca.pem
-  # Seconds per controller request (1..120, default 15).
+  # Seconds per controller request (1 to 120, default 15).
   timeout_s: 15
 
 sites:
@@ -36,17 +36,17 @@ sites:
       scan_interface_toggle: false
       # Allow access points with a public IP address (default false).
       allow_public_ap_addresses: false
-      # Access points scanned at the same time (1..8, default 1). Scanning one at a time avoids
-      # under-counting neighbours that are off-channel while they scan; two at a time halved the
+      # Access points scanned at the same time (1 to 8, default 1). Scanning one at a time avoids
+      # under-counting neighbors that are off-channel while they scan; two at a time halved the
       # scan time in a measurement but lost some sightings (docs/ALGORITHM.md section 2).
       scan_concurrency: 1
-      # Consecutive `iw scan` runs per band within one connection (1..5, default 2).
+      # Consecutive `iw scan` runs per band within one connection (1 to 5, default 2).
       scan_attempts: 2
 
     # Open, Residential, Office, Obstructed, or a custom path-loss exponent
     environment: Residential
 
-    # Round-robin scan passes per run (1..10, default 1). The readings are aggregated as the median, so 3 or
+    # Round-robin scan passes per run (1 to 10, default 1). The readings are aggregated as the median, so 3 or
     # more passes outvote a single outlier. Each additional pass repeats the full scan sequence and adds scan time.
     scan_passes: 3
 
@@ -62,15 +62,15 @@ sites:
 
 # RF model tunables, shared by all sites. Every key is optional; the values shown in the block are the defaults.
 # One key has no default and is not part of the block: an assumed client transmit power for 5 GHz radios whose
-# block lies wholly in channels 100..140 (add it under `rf:`; everywhere else client_tx_dbm applies):
-#   client_tx_dbm_5g_upper: 14 # 0..30
+# block lies wholly in channels 100 to 140 (add it under `rf:`; everywhere else client_tx_dbm applies):
+#   client_tx_dbm_5g_upper: 14 # 0 to 30
 # rf:
-#   noise_floor_dbm: -92      # receiver noise floor, -105..-80
-#   required_snr_db: 25       # SNR at the cell edge, 10..40
-#   client_tx_dbm: 14         # typical client transmit power, 0..30
-#   min_rssi_offset_db: 5     # Minimum RSSI sits this far below the roaming trigger, 0..30
-#   roam_offset_db: 0         # shift of the Roaming Assistant threshold, 0..30
-#   roam_margin_db: 5         # margin of the Roaming Assistant threshold, 0..30
-#   roam_floor_dbm: -75       # lowest roaming trigger, -95..-50, below the ceiling
-#   roam_ceiling_dbm: -65     # highest roaming trigger, -95..-50
-#   plan_search_budget: 8000000 # candidates the extended channel plan may consider per group of coupled radios, 0..1000000000
+#   noise_floor_dbm: -92      # receiver noise floor, -105 to -80
+#   required_snr_db: 25       # SNR at the cell edge, 10 to 40
+#   client_tx_dbm: 14         # typical client transmit power, 0 to 30
+#   min_rssi_offset_db: 5     # Minimum RSSI sits this far below the roaming trigger, 0 to 30
+#   roam_offset_db: 0         # shift of the Handoff Suggestions (802.11v) threshold, 0 to 30
+#   roam_margin_db: 5         # margin of the Handoff Suggestions (802.11v) threshold, 0 to 30
+#   roam_floor_dbm: -75       # lowest roaming trigger, -95 to -50, below the ceiling
+#   roam_ceiling_dbm: -65     # highest roaming trigger, -95 to -50
+#   plan_search_budget: 8000000 # candidates the extended channel plan may consider per group of coupled radios, 0 to 1000000000

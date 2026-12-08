@@ -4,7 +4,7 @@ returns a `Finding` or None. An advisory speaks only when every fact it rests on
 
 from collections.abc import Callable, Iterable
 
-from unifiwifioptimizer.compliance.normalize import Unrecognised, minrate_mode, pmf_mode, rate_label, security_protocol
+from unifiwifioptimizer.compliance.normalize import Unrecognized, minrate_mode, pmf_mode, rate_label, security_protocol
 from unifiwifioptimizer.domain.models import Band, WlanConfig
 from unifiwifioptimizer.domain.profile import (
     DSSS_RATES_KBPS,
@@ -26,13 +26,13 @@ def _advisory(code: str, wlan: WlanConfig, message: str, band: Band | None = Non
 
 def _known_protocol(wlan: WlanConfig) -> SecurityProtocol | None:
     protocol = security_protocol(wlan)
-    return None if isinstance(protocol, Unrecognised) else protocol
+    return None if isinstance(protocol, Unrecognized) else protocol
 
 
-def _shown(value: SecurityProtocol | PmfMode | Unrecognised | None) -> str:
+def _shown(value: SecurityProtocol | PmfMode | Unrecognized | None) -> str:
     if value is None:
         return "unknown"
-    return value.text if isinstance(value, Unrecognised) else value.value
+    return value.text if isinstance(value, Unrecognized) else value.value
 
 
 def mlo_requires_wpa3_pmf(profile: Profile, wlan: WlanConfig) -> Finding | None:
@@ -135,7 +135,7 @@ def min_rate_2g(profile: Profile, wlan: WlanConfig) -> Finding | None:
 
 
 def iot_locks_on_dual_band_wlan(profile: Profile, wlan: WlanConfig) -> Finding | None:
-    """The IoT channel and DTIM locks pin 2.4 GHz behaviour for low-power clients; on a WLAN the profile
+    """The IoT channel and DTIM locks pin 2.4 GHz behavior for low-power clients; on a WLAN the profile
     expects on 5 GHz too, they hold back every dual-band client with it."""
     if Band.GHZ_5 not in profile.wifi_bands and Band.GHZ_6 not in profile.wifi_bands:
         return None

@@ -13,7 +13,7 @@ from unifiwifioptimizer.domain.analysis import (
     MaxSource,
     MissDirection,
     MissingReason,
-    NeighbourMarker,
+    NeighborMarker,
     PartialReason,
     ReadingSource,
     RoamingCap,
@@ -47,7 +47,7 @@ class CheckStatus(StrEnum):
 class RecommendationKind(StrEnum):
     """`CHANGE`: the setting should move to `recommended`. `CONFIRMED`: the setting is right and fully
     evaluated. `HELD`: no change is recommended, but not because the setting was confirmed (a hysteresis
-    hold, a neighbour that could not be evaluated, a blocked reduction, a radio already at its maximum).
+    hold, a neighbor that could not be evaluated, a blocked reduction, a radio already at its maximum).
     `CONDITIONAL`: the setting is off by choice; `recommended` is the value to use if it is switched on."""
 
     CHANGE = "change"
@@ -58,7 +58,7 @@ class RecommendationKind(StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
-    """`subject` and `peers` carry the external names structured, so the renderer can sanitise each token
+    """`subject` and `peers` carry the external names structured, so the renderer can sanitize each token
     instead of truncating a composed line."""
 
     severity: Severity
@@ -183,14 +183,14 @@ class RfSummary:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class NeighbourRow:
+class NeighborRow:
     peer: str
     rssi_dbm: int | None
     source: ReadingSource | None
     samples: int
     reason: MissingReason | None
-    marker: NeighbourMarker | None
-    receiver_offset_db: int | None
+    marker: NeighborMarker | None
+    receiver_diff_db: int | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -209,7 +209,7 @@ class TxSummaryReport:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AirtimeReport:
-    utilisation_pct: int | None
+    utilization_pct: int | None
     self_rx_pct: int | None
     self_tx_pct: int | None
     tx_retries_pct: float | None
@@ -254,7 +254,7 @@ class BandReport:
     tx: TxSummaryReport
     outcome: BandTxOutcome
     weakest_dbm: int | None
-    neighbours: tuple[NeighbourRow, ...]
+    neighbors: tuple[NeighborRow, ...]
     findings: tuple[Finding, ...]
     recommendations: tuple[Recommendation, ...]
     min_rssi: MinRssiState
@@ -327,12 +327,12 @@ class GroupReport:
 
 
 class ScanState(StrEnum):
-    """Whether neighbour scans produced this report's evidence."""
+    """Whether neighbor scans produced this report's evidence."""
 
     SCANNED = "scanned"
-    # The site has neighbour pairs and the run was told not to scan.
+    # The site has neighbor pairs and the run was told not to scan.
     SKIPPED = "skipped"
-    # The site has no neighbour pair, so no scan is configured for it.
+    # The site has no neighbor pair, so no scan is configured for it.
     NOT_CONFIGURED = "not_configured"
 
 
@@ -432,6 +432,7 @@ class SiteReport:
     site_id: str
     site_name: str
     captured_at: datetime
+    tool_version: str
     environment: EnvironmentSummary
     rf: RfSummary
     corridors: Mapping[Band, CorridorSummary]

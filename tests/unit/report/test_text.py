@@ -58,14 +58,14 @@ def test_render_site_lists_wlans_access_points_radios_and_unparsable_devices() -
         access_points=devices.access_points,
         unparsable_devices=(UnparsableDevice(mac=None, name="Attic\x00AP", reason="$.data[9].mac: expected a string"),),
         mgmt=None,
-        problems=(FieldProblem("$.data[0].x", "outside 0..1"),),
+        problems=(FieldProblem("$.data[0].x", "outside 0 to 1"),),
     )
     text = render_site(overview)
     assert "SSID-1 (enabled)" in text and "SSID-2 (disabled)" in text
     assert "AP-1 (UAL6, 02:00:00:00:00:04) 2.4 GHz ch auto/20 MHz, 5 GHz ch auto/80 MHz" in text
     assert "AP-2 (UAPA693, 02:00:00:00:00:08) 2.4 GHz ch 1/20 MHz, 5 GHz ch 60/80 MHz" in text
     assert "Attic�AP: not usable ($.data[9].mac: expected a string)" in text
-    assert "1 controller field(s) could not be used" in text and "$.data[0].x: outside 0..1" in text
+    assert "1 controller field(s) could not be used" in text and "$.data[0].x: outside 0 to 1" in text
 
 
 def test_render_problems_caps_the_list() -> None:
@@ -83,7 +83,7 @@ def test_no_unsafe_character_survives_safe_text(value: str) -> None:
 
 
 @pytest.mark.security("T12")
-def test_an_ssid_with_escapes_is_sanitised_in_the_site_text() -> None:
+def test_an_ssid_with_escapes_is_sanitized_in_the_site_text() -> None:
     wlans = parse.parse_wlans(json.loads((FIXTURES / "list_wlanconf.json").read_text()))
     hostile = replace(wlans.items[0], name="\x1b]0;pwn\x07SSID‮-X")
     overview = SiteOverview(

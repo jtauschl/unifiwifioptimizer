@@ -11,17 +11,17 @@ from unifiwifioptimizer.analysis.neighbors import PeerReading
 from unifiwifioptimizer.analysis.txpower import (
     BandTxResult,
     TxSummary,
-    analyse_band_tx,
+    analyze_band_tx,
     apply_mesh_guard,
     effective_maximum,
-    summarise,
+    summarize,
 )
 from unifiwifioptimizer.domain.analysis import (
     BandTxOutcome,
     MaxReason,
     MaxSource,
     MissingReason,
-    NeighbourMarker,
+    NeighborMarker,
     ReadingSource,
 )
 from unifiwifioptimizer.domain.models import AccessPoint, Band, TxPowerMode
@@ -101,14 +101,14 @@ def run(
     skipped: bool = False,
     table: PhyChannelPower | MaxReason = NO_TABLE,
 ) -> BandTxResult:
-    result = analyse_band_tx(ap, band, cells, corridor, skipped, table)
+    result = analyze_band_tx(ap, band, cells, corridor, skipped, table)
     # Which rows state a recommendation is a fact of the outcome the report reads (`carries_recommendation`).
     assert (result.recommendation is not None) is result.outcome.carries_recommendation, result.outcome
     return result
 
 
 def summary_of(ap: AccessPoint, band: Band = Band.GHZ_5, table: PhyChannelPower | MaxReason = NO_TABLE) -> TxSummary:
-    return summarise(ap, band, effective_maximum(ap, band, table))
+    return summarize(ap, band, effective_maximum(ap, band, table))
 
 
 def codes(result: BandTxResult) -> list[str]:
@@ -285,7 +285,7 @@ def test_row_3_a_radio_in_cac_gets_the_info_with_the_channel_aware_wait() -> Non
         (lambda ap: with_stats(ap, Band.GHZ_5, observed_tx_dbm=None), "tx_power"),
         (lambda ap: with_radio(ap, Band.GHZ_5, min_tx_dbm=None), "min_txpower"),
         (lambda ap: with_radio(ap, Band.GHZ_5, max_tx_dbm=None), "max_txpower"),
-        (lambda ap: with_stats(ap, Band.GHZ_5, observed_tx_dbm=30), "outside the setting range 6..24"),
+        (lambda ap: with_stats(ap, Band.GHZ_5, observed_tx_dbm=30), "outside the setting range 6 to 24"),
         (
             lambda ap: with_stats(
                 with_radio(ap, Band.GHZ_5, tx_power_mode=TxPowerMode.AUTO), Band.GHZ_5, observed_tx_dbm=3
@@ -314,7 +314,7 @@ def test_row_4_names_an_eirp_only_where_the_reading_fits_the_setting_range_plus_
         observed_tx_dbm=observed,
     )
     (warning,) = run(ap, [measured("AP-2", -70)]).findings
-    assert f"the controller reports {observed} dBm, outside the setting range 6..24 dBm" in warning.message
+    assert f"the controller reports {observed} dBm, outside the setting range 6 to 24 dBm" in warning.message
     assert ("as an EIRP it would fit 24 dBm plus 5 dBi" in warning.message) is hint
 
 
@@ -422,19 +422,19 @@ def test_a_reported_limit_above_the_running_power_recommends_the_limit_as_an_unt
 # --- row 7: nothing evaluable ---------------------------------------------------------------------------------
 
 
-def test_row_7_a_one_way_miss_without_reciprocity_has_no_evaluable_neighbour_never_the_maximum() -> None:
+def test_row_7_a_one_way_miss_without_reciprocity_has_no_evaluable_neighbor_never_the_maximum() -> None:
     # B scanned and did not hear A; A's own scan failed, so no reverse reading exists (round-2 B1 hole).
     cells = [missing("AP-2", MissingReason.PEER_SCAN_FAILED)]
     result = run(custom("AP-3", Band.GHZ_5, 15, max_tx=23), cells)
-    assert result.outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOUR and result.recommendation is None
+    assert result.outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOR and result.recommendation is None
     (warning,) = result.findings
     assert (
         warning.code == "peers_not_evaluated" and warning.peers == ("AP-2",) and "peer scan failed" in warning.message
     )
     mixed = [missing("AP-2", MissingReason.PEER_SCAN_EMPTY), missing("AP-4", MissingReason.PEER_UNKNOWN)]
-    assert run(custom("AP-3", Band.GHZ_5, 15), mixed).outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOUR
+    assert run(custom("AP-3", Band.GHZ_5, 15), mixed).outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOR
     only_offline = [missing("AP-2", MissingReason.PEER_OFFLINE)]
-    assert run(custom("AP-3", Band.GHZ_5, 15), only_offline).outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOUR
+    assert run(custom("AP-3", Band.GHZ_5, 15), only_offline).outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOR
 
 
 # --- rows 8/9: inside the corridor ----------------------------------------------------------------------------
@@ -465,7 +465,7 @@ def test_row_9_in_corridor_with_a_blocking_peer_is_held_not_confirmed() -> None:
 
 
 def test_row_10_at_a_verified_cap_the_gap_is_a_design_finding_with_the_shortfall() -> None:
-    # AP-2 5 GHz: configured 24, runs 18 (regulatory cap), weakest neighbour -76: 9 dB below the edge.
+    # AP-2 5 GHz: configured 24, runs 18 (regulatory cap), weakest neighbor -76: 9 dB below the edge.
     result = run(
         custom("AP-2", Band.GHZ_5, current=18, configured=24, max_tx=24), [measured("AP-3", -76), measured("AP-1", -66)]
     )
@@ -478,7 +478,7 @@ def test_row_10_at_a_verified_cap_the_gap_is_a_design_finding_with_the_shortfall
         and "9 dB below the cell edge" in gap.message
         and "cell edge" in gap.message
     )
-    assert result.markers == {"AP-3": NeighbourMarker.BELOW_UNFIXABLE}
+    assert result.markers == {"AP-3": NeighborMarker.BELOW_UNFIXABLE}
 
 
 def test_row_10_at_the_maximum_under_auto_is_a_coverage_gap_too_not_a_phantom_change() -> None:
@@ -508,7 +508,7 @@ def test_row_11_below_the_maximum_recommends_the_maximum_and_marks_unverified_he
         True,
     )
     assert codes(result) == ["headroom_unverified"]
-    assert result.markers == {"AP-2": NeighbourMarker.BELOW_UNFIXABLE}
+    assert result.markers == {"AP-2": NeighborMarker.BELOW_UNFIXABLE}
 
 
 def test_row_11_with_a_blocking_peer_still_raises_and_names_the_peer() -> None:
@@ -521,7 +521,7 @@ def test_row_11_with_a_blocking_peer_still_raises_and_names_the_peer() -> None:
 # --- row 12: too strong at the minimum ------------------------------------------------------------------------
 
 
-def test_row_12_too_strong_at_the_minimum_names_the_neighbours_and_the_excess() -> None:
+def test_row_12_too_strong_at_the_minimum_names_the_neighbors_and_the_excess() -> None:
     # Weakest -50 at 11 dBm: at the minimum 6 dBm it would still read -55, 6 dB above the corridor top -61.
     result = run(
         custom("AP-3", Band.GHZ_5, current=11, configured=11, max_tx=23), [measured("AP-2", -50), measured("AP-4", -40)]
@@ -535,7 +535,7 @@ def test_row_12_too_strong_at_the_minimum_names_the_neighbours_and_the_excess() 
     )
     rec = result.recommendation
     assert rec is not None and (rec.recommended, rec.kind) == (6, RecommendationKind.CHANGE)
-    assert result.markers == {"AP-2": NeighbourMarker.ABOVE_UNFIXABLE, "AP-4": NeighbourMarker.ABOVE_UNFIXABLE}
+    assert result.markers == {"AP-2": NeighborMarker.ABOVE_UNFIXABLE, "AP-4": NeighborMarker.ABOVE_UNFIXABLE}
 
 
 def test_row_12_already_at_the_minimum_is_held_with_the_real_reason() -> None:
@@ -564,11 +564,21 @@ def test_row_12_with_a_blocking_peer_blocks_the_reduction_or_holds_without_a_too
 # --- row 13 ---------------------------------------------------------------------------------------------------
 
 
+def test_row_13_a_marked_neighbor_reaches_the_lower_edge_and_may_land_above_the_corridor() -> None:
+    """The weakest neighbor sets the change, so a stronger one that is still below the corridor can land above it:
+    the marker promises the lower edge, not the inside."""
+    result = run(custom("AP-3", Band.GHZ_5, 15, max_tx=23), [measured("AP-2", -75), measured("AP-1", -68)])
+    assert result.recommendation is not None
+    shift = result.recommendation.recommended - 15
+    assert result.markers == {"AP-2": NeighborMarker.BELOW_FIXED, "AP-1": NeighborMarker.BELOW_FIXED}
+    assert -75 + shift >= FIVE.low and -68 + shift > FIVE.high
+
+
 def test_row_13_an_ordinary_change_in_either_direction() -> None:
     up = run(custom("AP-3", Band.GHZ_5, 15, max_tx=23), [measured("AP-2", -70)])
     assert up.outcome is BandTxOutcome.OUT_OF_CORRIDOR and up.recommendation is not None
     assert (up.recommendation.recommended, up.recommendation.kind) == (21, RecommendationKind.CHANGE)
-    assert up.recommendation.unverified_headroom is True and up.markers == {"AP-2": NeighbourMarker.BELOW_FIXED}
+    assert up.recommendation.unverified_headroom is True and up.markers == {"AP-2": NeighborMarker.BELOW_FIXED}
     down = run(custom("AP-3", Band.GHZ_5, 15, max_tx=23), [measured("AP-2", -58)])
     assert down.recommendation is not None and (down.recommendation.recommended, down.recommendation.kind) == (
         9,
@@ -611,7 +621,7 @@ def test_the_mesh_guard_turns_a_reduction_into_a_held_recommendation_and_leaves_
     assert apply_mesh_guard(ap, Band.GHZ_5, increase) == increase
 
 
-def test_row_13_hold_names_the_dropped_reduction_and_marks_only_a_neighbour_too_strong_at_the_minimum() -> None:
+def test_row_13_hold_names_the_dropped_reduction_and_marks_only_a_neighbor_too_strong_at_the_minimum() -> None:
     custom = with_stats(
         with_radio(
             ap_named(SNAP, "AP-3"),
@@ -625,8 +635,8 @@ def test_row_13_hold_names_the_dropped_reduction_and_marks_only_a_neighbour_too_
         observed_tx_dbm=10,
         state="RUN",
     )
-    # Weakest -59 against -67..-61: the shift to the centre (-5 dB) clamps at the minimum 8 dBm, a 2 dB reduction
-    # under the 3 dB step; at 8 dBm the neighbour would read -61, inside the corridor — fixable, no marker.
+    # Weakest -59 against -67 to -61: the shift to the center (-5 dB) clamps at the minimum 8 dBm, a 2 dB reduction
+    # under the 3 dB step; at 8 dBm the neighbor would read -61, inside the corridor — fixable, no marker.
     held = run(custom, [measured("AP-2", -59)])
     assert held.outcome is BandTxOutcome.OUT_OF_CORRIDOR and held.recommendation is not None
     assert held.recommendation.kind is RecommendationKind.HELD and held.recommendation.recommended == 10
@@ -634,10 +644,10 @@ def test_row_13_hold_names_the_dropped_reduction_and_marks_only_a_neighbour_too_
         f"held by hysteresis (the 2 dB reduction to the minimum 8 dBm is below the {HYSTERESIS_DOWN_DB} dB step)"
     )
     assert held.markers == {}
-    # One dB stronger and the neighbour stays above the corridor even at the minimum: row 12 with the marker.
+    # One dB stronger and the neighbor stays above the corridor even at the minimum: row 12 with the marker.
     too_strong = run(custom, [measured("AP-2", -58)])
     assert too_strong.outcome is BandTxOutcome.TOO_STRONG_AT_MINIMUM
-    assert too_strong.markers == {"AP-2": NeighbourMarker.ABOVE_UNFIXABLE}
+    assert too_strong.markers == {"AP-2": NeighborMarker.ABOVE_UNFIXABLE}
 
 
 # --- properties -----------------------------------------------------------------------------------------------

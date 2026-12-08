@@ -1,26 +1,28 @@
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  Site       default  (Site-1), 2026-10-12T20:00+00:00
+  Site       default  (Site-1)
+  Report     2026-10-12T20:00+00:00, unifiwifioptimizer 0.5.0
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   Environment
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Path-loss model:                   Residential (n = 2.8, 2.4 GHz offset 6.21 dB)
+  Path-loss model:                   Residential (n = 2.8, 2.4 GHz extra loss 6.21 dB)
   Cell edge:                         -67 dBm (noise floor -92 dBm + SNR 25 dB)
-  Target RSSI @ neighbour 2.4 GHz:   -73 dBm to -67 dBm
-  Target RSSI @ neighbour 5 GHz:     -67 dBm to -61 dBm
+  Target RSSI @ neighbor 2.4 GHz:    -73 to -67 dBm
+  Target RSSI @ neighbor 5 GHz:      -67 to -61 dBm
   Minimum RSSI:                      corridor floor - 5 dB, on the uplink (client 14 dBm)
-                                     Ubiquiti: for high density; -80 dBm as a home/office start
-  Roaming trigger bounds:            -75 dBm .. -65 dBm (margin 5 dB)
+                                     Ubiquiti recommends it for high-density sites; -80 dBm as a
+                                     home/office starting point
+  Roaming trigger bounds:            -75 to -65 dBm (margin 5 dB)
   Scan passes:                       3
 
-  ! AP-1: lists AP-2 as a neighbour, which does not list it back; both directions are evaluated
+  ! AP-1: lists AP-2 as a neighbor, which does not list it back; both directions are evaluated
     [AP-2]
-  ! AP-2: lists AP-3 as a neighbour, which does not list it back; both directions are evaluated
+  ! AP-2: lists AP-3 as a neighbor, which does not list it back; both directions are evaluated
     [AP-3]
-  ! AP-3: lists AP-4 as a neighbour, which does not list it back; both directions are evaluated
+  ! AP-3: lists AP-4 as a neighbor, which does not list it back; both directions are evaluated
     [AP-4]
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -31,15 +33,15 @@
                                            points is missing where roaming needs it)
     ✓ Radio Band                           2.4 GHz, 5 GHz
     ✓ Fast Roaming (802.11r)               Enabled
-    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbour AP-4
+    ? Handoff Suggestions (802.11v)        threshold not derived: AP-3: no reading of neighbor AP-4
                                            (not sighted)
-        AP-1: weakest neighbour AP-2 at -72 dBm would give -77 dBm at the client, below the
-          floor -75 dBm; clamped to the floor (-81 dBm on the uplink) — by this model no neighbour
-          is in reach; verify with clients before moving an access point
-        AP-2: weakest neighbour AP-1 at -71 dBm would give -76 dBm at the client, below the
-          floor -75 dBm; clamped to the floor (-79 dBm on the uplink) — by this model no neighbour
-          is in reach; verify with clients before moving an access point
-        AP-4: no reading of neighbour AP-3 (not sighted)
+        AP-1: weakest neighbor AP-2 at -72 dBm would give -77 dBm at the client, below the floor -75
+          dBm; clamped to the floor (-81 dBm on the uplink) — by this model no neighbor is in reach;
+          verify with clients before moving an access point
+        AP-2: weakest neighbor AP-1 at -71 dBm would give -76 dBm at the client, below the floor -75
+          dBm; clamped to the floor (-79 dBm on the uplink) — by this model no neighbor is in reach;
+          verify with clients before moving an access point
+        AP-4: no reading of neighbor AP-3 (not sighted)
         Note: 1 pending 5 GHz transmit-power change(s) on the access points of this WLAN; apply
           those first and re-run; the threshold follows the effective power
     ✓ Minimum Data Rate Mode               Manual
@@ -75,7 +77,7 @@
     ✓ BSS Transition                       Enabled
     ✓ UAPSD                                Disabled
     · MAC Address Filter                   Disabled (not set by profile: adds little security and
-                                           locks out clients that randomise their MAC address)
+                                           locks out clients that randomize their MAC address)
     · RADIUS MAC Authentication            Disabled (not set by profile: admits devices by MAC
                                            address through RADIUS; a deployment choice)
     · WiFi Speed Limit                     Off (not set by profile: caps each client's rate on this
@@ -115,8 +117,8 @@
   2.4 GHz  (channel 6 (auto), width 20 MHz, TX 17 dBm (auto, configured 6 dBm is stale); max 23 dBm
            (model maximum; no per-channel limits reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -70 dBm n=3 offset -12 dB
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -70 dBm                3         -12 dB
 
   · AP-1 and AP-2 disagree by -12 dB after the power difference; one receiver reads the other's
     beacons systematically off [AP-2]
@@ -125,14 +127,14 @@
     ✓ Transmit Power           17 dBm (mode auto)
     · Minimum RSSI             disabled (if enabled: -81 dBm on the uplink)
 
-  · airtime: utilisation 0 %, self rx/tx 0/0 %, retries 0 %, 0 client(s)
+  · airtime: utilization 0 %, self rx/tx 0/0 %, retries 0 %, 0 client(s)
   · foreign networks heard: 1 (strongest -60 dBm), 0 on an overlapping channel
 
   5 GHz  (channel 44 (auto), width 80 MHz, TX 20 dBm (auto, configured 19 dBm is stale); max 23 dBm
          (model maximum; no per-channel limits reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -72 dBm n=3 offset -3 dB *
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -72 dBm                3          -3 dB *
 
   · no power limit stands behind the model maximum 23 dBm (no per-channel limits reported); the
     radio has not demonstrated power above 20 dBm on this channel
@@ -142,11 +144,11 @@
                                headroom above the demonstrated power is unverified: the access point
                                may hold it at the channel's regulatory limit; re-run to see the
                                power it runs
-        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field
+        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field
     · Minimum RSSI             disabled (if enabled: -78 dBm on the uplink)
         provisional: re-run after the transmit-power changes are applied
 
-  · airtime: utilisation 4 %, self rx/tx 0/0 %, retries 0 %, 0 client(s)
+  · airtime: utilization 4 %, self rx/tx 0/0 %, retries 0 %, 0 client(s)
   · foreign networks heard: 1 (strongest -75 dBm), 0 on an overlapping channel
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -157,9 +159,9 @@
   2.4 GHz  (channel 1, width 20 MHz, TX 6 dBm; max 23 dBm (model maximum; no per-channel limits
            reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-1                      -69 dBm n=3 offset +12 dB
-  AP-3                      -74 dBm n=3 offset +6 dB °
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-1                      -69 dBm                3         +12 dB
+  AP-3                      -74 dBm                3          +6 dB °
 
   · AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's
     beacons systematically off [AP-3]
@@ -168,22 +170,22 @@
     ✗ Transmit Power           10 dBm (EIRP 14 dBm; raise by 4 dB from 6 dBm) — headroom above the
                                demonstrated power is unverified: the access point may hold it at the
                                channel's regulatory limit; re-run to see the power it runs
-        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field
+        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field
     · Minimum RSSI             disabled (if enabled: -70 dBm on the uplink)
         provisional: re-run after the transmit-power changes are applied
 
-  · airtime: utilisation 12 %, self rx/tx 1/1 %, retries 10.9 %, 3 client(s)
+  · airtime: utilization 12 %, self rx/tx 1/1 %, retries 10.9 %, 3 client(s)
   · foreign networks heard: 1 (strongest -60 dBm), 0 on an overlapping channel
 
   5 GHz  (channel 60, DFS (CAC 60 s), width 80 MHz, TX 18 dBm (configured 24 dBm, regulatory cap);
          max 18 dBm)
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-1                      -71 dBm n=3 offset +3 dB *
-  AP-3                      -68 dBm n=3 offset +6 dB *
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-1                      -71 dBm                3          +3 dB *
+  AP-3                      -68 dBm                3          +6 dB *
 
-  * the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm;
-    modelled: verify with clients, then add an access point or accept [AP-1, AP-3]
+  * the weakest reading (AP-1) is 4 dB below the cell edge at the effective maximum 18 dBm; modeled:
+    verify with clients, then add an access point or accept the gap [AP-1, AP-3]
   · AP-2 and AP-3 disagree by 6 dB after the power difference; one receiver reads the other's
     beacons systematically off [AP-3]
 
@@ -191,7 +193,7 @@
     - Transmit Power           18 dBm, no change: at the effective maximum
     · Minimum RSSI             disabled (if enabled: -76 dBm on the uplink)
 
-  · airtime: utilisation 1 %, self rx/tx 0/1 %, retries 21.3 %, 4 client(s)
+  · airtime: utilization 1 %, self rx/tx 0/1 %, retries 21.3 %, 4 client(s)
   · foreign networks heard: 1 (strongest -75 dBm), 0 on an overlapping channel
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -202,35 +204,35 @@
   2.4 GHz  (channel 6, width 20 MHz, TX 11 dBm; max 23 dBm (model maximum; no per-channel limits
            reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -75 dBm n=3 offset -6 dB °
-  AP-4                      -76 dBm ~ °
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -75 dBm                3          -6 dB °
+  AP-4                      -76 dBm ~              0                °
 
   Recommendations:
     ✗ Transmit Power           17 dBm (EIRP 20 dBm; raise by 6 dB from 11 dBm) — headroom above the
                                demonstrated power is unverified: the access point may hold it at the
                                channel's regulatory limit; re-run to see the power it runs
-        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field
+        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field
     · Minimum RSSI             disabled (if enabled: -75 dBm on the uplink)
         provisional: re-run after the transmit-power changes are applied
 
-  · airtime: utilisation 30 %, self rx/tx 0/3 %, retries 0 %, 0 client(s)
+  · airtime: utilization 30 %, self rx/tx 0/3 %, retries 0 %, 0 client(s)
   · foreign networks heard: 1 (strongest -60 dBm), 0 on an overlapping channel
 
   5 GHz  (channel 104, DFS (CAC 60 s), width 80 MHz, TX 23 dBm; max 23 dBm)
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-2                      -69 dBm n=3 offset -6 dB
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-2                      -69 dBm                3          -6 dB
   AP-4                      — (not sighted)
 
   * at the effective maximum 23 dBm and unsighted by AP-4 both ways: no reading supports a hand-off;
     verify with clients, then reposition or add an access point [AP-4]
 
   Recommendations:
-    - Transmit Power           23 dBm, no change: at the effective maximum, neighbour unsighted
+    - Transmit Power           23 dBm, no change: at the effective maximum, neighbor unsighted
     · Minimum RSSI             disabled (if enabled: -81 dBm on the uplink)
 
-  · airtime: utilisation 3 %, self rx/tx 0/0 %, retries 17.5 %, satisfaction 96 %, 1 client(s)
+  · airtime: utilization 3 %, self rx/tx 0/0 %, retries 17.5 %, satisfaction 96 %, 1 client(s)
   · foreign networks heard: 1 (strongest -75 dBm), 1 on an overlapping channel
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -241,35 +243,35 @@
   2.4 GHz  (channel 11, width 20 MHz, TX 10 dBm; max 23 dBm (model maximum; no per-channel limits
            reported))
 
-  Neighbour AP:             RSSI @ neighbour:
-  AP-3                      -77 dBm n=3 °
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
+  AP-3                      -77 dBm                3                °
 
-  * the scan saw nothing on this band, so its readings of its neighbours and its channel evidence
-    are missing; restart the radio or the access point to restore it [AP-3]
+  * the scan saw nothing on this band, so its readings of its neighbors and its channel evidence are
+    missing; restart the radio or the access point to restore it [AP-3]
 
   Recommendations:
     ✗ Transmit Power           17 dBm (EIRP 21 dBm; raise by 7 dB from 10 dBm) — headroom above the
                                demonstrated power is unverified: the access point may hold it at the
                                channel's regulatory limit; re-run to see the power it runs
-        → AP settings → Radios → Transmit Power (2.4/5 GHz) -- set to Custom, then the dBm field
+        → AP settings → Radios → Transmit Power (2.4/5 GHz) — set to Custom, then the dBm field
     · Minimum RSSI             disabled (if enabled: -74 dBm on the uplink)
         provisional: re-run after the transmit-power changes are applied
 
-  · airtime: utilisation 11 %, self rx/tx 0/0 %, retries 20.8 %, 7 client(s)
+  · airtime: utilization 11 %, self rx/tx 0/0 %, retries 20.8 %, 7 client(s)
 
   5 GHz  (channel 40, width 80 MHz, TX 18 dBm (configured 24 dBm, regulatory cap); max 18 dBm)
 
-  Neighbour AP:             RSSI @ neighbour:
+  Neighbor AP:              RSSI @ neighbor readings  receiver diff
   AP-3                      — (not sighted)
 
   * at the effective maximum 18 dBm and unsighted by AP-3 both ways: no reading supports a hand-off;
     verify with clients, then reposition or add an access point [AP-3]
 
   Recommendations:
-    - Transmit Power           18 dBm, no change: at the effective maximum, neighbour unsighted
+    - Transmit Power           18 dBm, no change: at the effective maximum, neighbor unsighted
     · Minimum RSSI             disabled (if enabled: -76 dBm on the uplink)
 
-  · airtime: utilisation 8 %, self rx/tx 4/3 %, retries 13.2 %, 11 client(s)
+  · airtime: utilization 8 %, self rx/tx 4/3 %, retries 13.2 %, 11 client(s)
   · foreign networks heard: 1 (strongest -75 dBm), 0 on an overlapping channel
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -277,17 +279,25 @@
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   AP-1, AP-2, AP-3, AP-4
-  ! 5 GHz: AP-3 and AP-4: no reading in either direction (AP-4: not sighted; AP-3: not sighted)
+  ! 5 GHz: AP-3 and AP-4: no reading in either direction (not sighted)
 
   4 pending setting change(s) (4 transmit power) and 6 failed WLAN check(s). After applying changes,
-    run the tool again.
-  Partial result (band empty); the exit code says so.
+  run the tool again.
+  Partial result (band empty).
 
-  Scope note: this tool works from UniFi controller configuration and AP-to-AP neighbour scans. It
-    cannot see non-WiFi RF interference (BLE/Zigbee/microwave -- needs a spectrum analyzer),
-    per-client MCS or retry statistics, real client roaming timing, or packet captures. Neighbour
-    RSSI is an AP-to-AP beacon reading; client thresholds are converted to the uplink the controller
-    evaluates with a typical client power (`rf.client_tx_dbm`), so a client with a weaker radio is
-    still worse off than the corridor suggests. Recommendations are static-analysis heuristics, not
-    runtime KPIs.
+  Scope note: this tool works from UniFi controller configuration and AP-to-AP neighbor scans. It
+  cannot see non-WiFi RF interference (BLE/Zigbee/microwave — needs a spectrum analyzer), per-client
+  MCS or retry statistics, real client roaming timing, or packet captures. Neighbor RSSI is an
+  AP-to-AP beacon reading; client thresholds are converted to the uplink the controller evaluates
+  with a typical client power (`rf.client_tx_dbm`), so a client with a weaker radio is still worse
+  off than the corridor suggests. Recommendations are static-analysis heuristics, not runtime KPIs.
+
+  Marks: ok ✓, failed or change ✗, not judged ?, not applicable or held -,
+         information, conditional or not prescribed ·, check !, warning *
+  Neighbor table: below the corridor now, lifted to its lower edge or above °,
+                  outside it even after the change *,
+                  predicted from the opposite direction ~
+  Terms: AP access point, EIRP effective isotropic radiated power,
+         DFS dynamic frequency selection, CAC channel availability check,
+         SNR signal-to-noise ratio
 

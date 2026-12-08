@@ -18,17 +18,19 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - The transmit-power row shows the set value, the effective power and the EIRP, e.g. `Auto (effective 17 dBm, EIRP 20 dBm)`.
 - Each WLAN title names its network and VLAN (`→ network IoT, VLAN 30`); the JSON evaluation carries `network` and `vlan` (reads `rest/networkconf`, GET).
 - The channel-reuse finding names its cause and remedy: add channels to the Channel AI list, reduce the width or accept co-channel reuse.
-- Check marks are coloured on a terminal; redirected output, `--json`, `NO_COLOR` and `TERM=dumb` stay plain.
+- Check marks are colored on a terminal; redirected output, `--json`, `NO_COLOR` and `TERM=dumb` stay plain.
 - `run --details` prints the complete text evidence.
+- The report ends with a legend of its marks and terms, and its header names the tool version.
+- `--help` lists the exit codes, and a partial run prints one stderr line per partial site with its reasons.
 - An interactive terminal shows one updating scan line during a scan, ended before any error message.
-- Optional `rf.client_tx_dbm_5g_upper` sets the assumed client power for 5 GHz channels 100–140; Minimum RSSI and Roaming Assistant show it.
+- Optional `rf.client_tx_dbm_5g_upper` sets the assumed client power for 5 GHz channels 100–140; Minimum RSSI and Handoff Suggestions (802.11v) show it.
 - Advice that depends on another pending change carries a `deferred_by` mark in the text, the JSON and the footer counts.
 - `derived.pending_tx_changes` counts only the power changes that can be applied now; `derived.waiting_items` counts the items that wait.
-- A band without a power recommendation says what it lacks (no scan, DFS check, power values, neighbour); the Minimum RSSI row shows the controller's own state.
+- A band without a power recommendation says what it lacks (no scan, DFS check, power values, neighbor); the Minimum RSSI row shows the controller's own state.
 - The Handoff Suggestions row names why no threshold was derived; a WLAN that only one access point broadcasts is not applicable.
-- The JSON names the scan state (`scan.state`: `scanned`, `skipped`, `not_configured`), the outcome `no_evaluable_neighbour` and each band's `min_rssi` state.
-- An empty band scan names what it removes and the neighbours leaning on an estimate; the U6 Lite quick-scan note covers firmware 6.7.31, 6.7.57, 6.7.58.
-- A coverage gap reads as a modelled shortfall to verify with clients; a power target shows its EIRP, and an absent channel reads `unavailable`.
+- The JSON names the scan state (`scan.state`: `scanned`, `skipped`, `not_configured`), the outcome `no_evaluable_neighbor` and each band's `min_rssi` state.
+- An empty band scan names what it removes and the neighbors leaning on an estimate; the U6 Lite quick-scan note covers firmware 6.7.31, 6.7.57, 6.7.58.
+- A coverage gap reads as a modeled shortfall to verify with clients; a power target shows its EIRP, and an absent channel reads `unavailable`.
 - The tool states that it changes no setting; a scan takes a radio off-channel briefly, and `run` says so when it starts a scan.
 - A failed scan names its cause in words and the next step once per kind; the progress line adds the access point's cause.
 - Exit code 5 prints one stderr line per site without a verifiable access point, naming each host-key failure and its next step.
@@ -47,7 +49,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - The Minimum RSSI header line names Ubiquiti's guidance (−80 dBm as a home or office starting point).
 - The `info` finding `roaming_threshold_above_guidance` appears when the Handoff Suggestions threshold to set is not below −70 dBm.
 - `rf.client_tx_dbm` defaults to 14 dBm (Cisco: a typical client transmits about 13–14 dBm).
-- The Roaming Assistant threshold and the per-radio Minimum RSSI stay inside the controller's accepted ranges (−80 to −60 and −90 to −67 dBm).
+- The Handoff Suggestions (802.11v) threshold and the per-radio Minimum RSSI stay inside the controller's accepted ranges (−80 to −60 and −90 to −67 dBm).
 - A derived value outside the accepted range moves to the nearer end; the report and the JSON (`derived_dbm`) name the derived value.
 - New subcommand `init` creates the configuration file interactively and never overwrites one.
 - New subcommand `controller-fingerprint [--url URL]` prints the controller's certificate fingerprint for pinning.
@@ -62,27 +64,27 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - New per-site `ssh` keys: `auth`, `key_file`, `host_keys`, `scan_interface_toggle`, `allow_public_ap_addresses`, `scan_concurrency`, `scan_attempts`.
 - New `rf:` section: `noise_floor_dbm`, `required_snr_db`, `client_tx_dbm`, `min_rssi_offset_db`, `roam_offset_db`, `roam_margin_db`, `roam_floor_dbm`, `roam_ceiling_dbm`.
 - `UNIFI_API_KEY` overrides the key in the file and `UNIFI_SSH_PASSWORD` fills a missing SSH password; both leave the process environment once read.
-- `run [--site ID]... [--json] [--no-scan] [--clients]` analyses the controller snapshot and the AP-to-AP neighbour scans of each site.
+- `run [--site ID]... [--json] [--no-scan] [--clients]` analyzes the controller snapshot and the AP-to-AP neighbor scans of each site.
 - `--json` prints one document (`schema_version` 1) for every site.
-- `--no-scan` analyses the controller side only, the natural first run before `trust-host-keys`.
+- `--no-scan` analyzes the controller side only, the natural first run before `trust-host-keys`.
 - `--clients` adds the associated clients per radio as signal counts, never identities.
 - Exit codes: 0 ok, 1 unexpected, 2 usage, 3 configuration, 4 TLS, 5 host keys, 6 partial result, 7 environment, 130 interrupted.
-- The neighbour matrix gives the reason for every missing reading (offline, DFS wait, scan failed or empty, interface down, not sighted).
+- The neighbor matrix gives the reason for every missing reading (offline, DFS wait, scan failed or empty, interface down, not sighted).
 - One-way misses use reciprocity (reverse reading plus power difference); receivers that disagree about a pair show as information from 5 dB.
 - Transmit power is a decision table: in corridor, out of corridor, raise to maximum, coverage gap, too strong at minimum, blocked, no sighting.
 - A radio in automatic power mode is judged by its effective power and phrased as "set to Custom, N dBm".
 - Channel checks run over the configured and the heard graph (own access points heard at or above the IEEE 802.11 CCA level of −82 dBm).
-- They report overlap with free candidates, co-channel contention and reuse feasibility by graph colouring with the controller's candidate channels.
+- They report overlap with free candidates, co-channel contention and reuse feasibility by graph coloring with the controller's candidate channels.
 - An auto radio under Channel AI is reported, not recommended; a channel blacklist, 40 MHz on 2.4 GHz and foreign-network counts are reported too.
 - Without a 5 GHz channel list, the free-channel hints and the 5 GHz reuse check are skipped and the `info` finding `channel_candidates_unknown` says so.
 - Per-radio Minimum RSSI on the uplink (corridor floor minus margin, converted with `rf.client_tx_dbm`); a disabled setting is reported as the value to use.
 - An advisory flags an enabled Minimum RSSI that would disconnect before the roaming trigger.
-- A new advisory flags an enabled Minimum RSSI on a radio with no neighbour to take a client over, on both bands.
+- A new advisory flags an enabled Minimum RSSI on a radio with no neighbor to take a client over, on both bands.
 - Airtime figures per radio.
-- A Roaming Assistant check carries the "fix TX power first" note while a 5 GHz power change is pending.
+- A Handoff Suggestions (802.11v) check carries the "fix TX power first" note while a 5 GHz power change is pending.
 - Offline access points are one line; radios in DFS wait get the channel-aware re-run hint; an `empty` scan band gets a restart suggestion.
 - A name listed under `neighbors` that two controller devices share is a configuration error (exit 3, before any scan).
-- Any other shared access point name is an error finding naming both MACs; neither device is analysed and the run is partial (exit 6).
+- Any other shared access point name is an error finding naming both MACs; neither device is analyzed and the run is partial (exit 6).
 - WLAN profiles carry an evidence tier per key (`standard`, `vendor`, `practice`) with its source in the `evidence` section.
 - A profile may carry its own `evidence` block for keys whose tier or source differs from the set-wide one.
 - Your own `profiles.yaml` next to `config.yaml` (or `--profiles-file PATH`) extends the shipped profiles or replaces one whole; unknown keys and values are errors.
@@ -94,8 +96,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - Advisory for a PMF setting that does not fit the protocol: WPA3-only and OWE need Required, WPA3 transition exactly Optional, Open none.
 - A WLAN setting the controller did not send is reported as `incomplete`, not compared against an assumed default.
 - A combination the controller sent but the tool cannot name (e.g. `wpapsk/wpa1`) is a deviation showing the raw pair.
-- `docs/ALGORITHM.md` notes that UniFi's "Handoff Suggestions (802.11v)" label is the setting this tool calls Roaming Assistant.
-- New `roaming_assistant` profile field: whether Roaming Assistant should be enabled for a WLAN.
+- New `roaming_assistant` profile field: whether Handoff Suggestions (802.11v) should be enabled for a WLAN.
 - New `band_steering` profile field: whether dual-band clients are steered away from 2.4 GHz.
 - Advisories `min_rate_2g_dsss` and `min_rate_2g_below_recommended` flag a 2.4 GHz minimum data rate that is an 802.11b rate or below 12 Mbps.
 - Advisory when 802.11r Fast Transition is enabled on an `IoT`-profile WLAN, since it breaks specific IoT client classes.
@@ -104,7 +105,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - Security Protocol recognition for `Enhanced Open (OWE)` and `Enhanced Open with Transition`.
 - A line under every ✗ compliance check and recommendation names where in the UniFi UI to make the change.
 - A scope statement ends every run: the tool cannot see non-WiFi interference, per-client statistics, real roaming timing or packet captures.
-- `docs/ALGORITHM.md` notes that neighbour RSSI is an AP-to-AP beacon reading, not a client link-budget proxy.
+- `docs/ALGORITHM.md` notes that neighbor RSSI is an AP-to-AP beacon reading, not a client link-budget proxy.
 
 ### Fixed
 - The report prints each note and its advice whole instead of cutting it at 160 characters.
@@ -115,12 +116,12 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - A non-compliant 6 GHz DTIM period gets a UI-path hint like its 2.4/5 GHz counterparts.
 - A `Standard` WLAN broadcasting only on 2.4 GHz with Fast Roaming gets the same IoT-client-breakage advisory as an `IoT` WLAN.
 - The site-level pending TX-power count no longer inflates on access points whose 5 GHz radio is inactive.
-- Roaming Assistant recommendations work again on current UniFi firmware.
-- A WLAN whose aggregated signal value was empty no longer crashes or gives a wrong Roaming Assistant result.
-- Roaming Assistant compliance no longer reports a false deviation when it is enabled but no RSSI threshold is set yet.
-- Roaming Assistant and Minimum RSSI defaults match Apple's published roaming triggers, reducing premature disconnects on iOS and macOS.
+- Handoff Suggestions (802.11v) recommendations work again on current UniFi firmware.
+- A WLAN whose aggregated signal value was empty no longer crashes or gives a wrong Handoff Suggestions (802.11v) result.
+- Handoff Suggestions (802.11v) compliance no longer reports a false deviation when it is enabled but no RSSI threshold is set yet.
+- Handoff Suggestions (802.11v) and Minimum RSSI defaults match Apple's published roaming triggers, reducing premature disconnects on iOS and macOS.
 - The Minimum RSSI recommendation sits a safety margin below the roaming trigger, not equal to it, preventing disconnect loops on 802.11v clients.
-- Coverage-gap warnings show for every neighbour below the target corridor, not only when TX power hit its hardware limit.
+- Coverage-gap warnings show for every neighbor below the target corridor, not only when TX power hit its hardware limit.
 
 ### Changed
 - `run` prints the WLANs first, then each access point's radios, the RF notes and the limits of the data; `--details` prints the complete report.
@@ -136,13 +137,13 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - **Breaking:** 6 GHz radios are their own band and reported as not evaluated; 0.4.x could take a lone `6e` radio for the 5 GHz one ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#6-ghz-radios)).
 - **Breaking:** YAML booleans are `true` and `false` only; a yes/no key in a hand-written `profiles.yaml` refuses `yes`, `no`, `on` and `off` ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#yaml-booleans)).
 - **Breaking:** recommendations rest on the effective transmit power (`radio_table_stats.tx_power`), not the configured one ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#recommendation-basis)).
-- **Breaking:** the weakest configured neighbour decides, not the mean, and the missing-peer +1 dB nudge is gone ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#recommendation-basis)).
+- **Breaking:** the weakest configured neighbor decides, not the mean, and the missing-peer +1 dB nudge is gone ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#recommendation-basis)).
 - **Breaking:** a zero sighting raises to the maximum only after a miss in both directions with working scans ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#recommendation-basis)).
 - **Breaking:** readings are the median over passes on the peer's channel ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#recommendation-basis)).
-- **Breaking:** the colouring check replaces the 60/320 MHz width budgets and the "more than three 2.4 GHz peers" rule ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#channel-and-roaming-checks)).
-- **Breaking:** Roaming Assistant is read from the WLAN only, not per radio as in 0.4.x; a controller without the WLAN field reports the older API ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#channel-and-roaming-checks)).
+- **Breaking:** the coloring check replaces the 60/320 MHz width budgets and the "more than three 2.4 GHz peers" rule ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#channel-and-roaming-checks)).
+- **Breaking:** Handoff Suggestions (802.11v) is read from the WLAN only, not per radio as in 0.4.x; a controller without the WLAN field reports the older API ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#channel-and-roaming-checks)).
 - An enabled Minimum RSSI is no longer flagged by itself.
-- **Breaking:** the report is plain text without the 0.4.x colour codes in files and pipes; `--json` is the machine format ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#output-and-failures)).
+- **Breaking:** the report is plain text without the 0.4.x color codes in files and pipes; `--json` is the machine format ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#output-and-failures)).
 - **Breaking:** 0.5.0 also reads `apgroups`, `networkconf`, `usergroup` and `setting`; a failing endpoint aborts the run with exit 1 ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#output-and-failures)).
 - A configured access point the controller reports as disconnected is not contacted.
 - **Breaking:** the shipped profiles are recommendations grouped by device class (`Standard`, `Compat`, `IoT`, `Hotspot`); review the deviations they report ([profile changes](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#shipped-profiles)).
@@ -156,8 +157,8 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - The 802.11r-on-IoT advisory is judged on the WLAN's bands (2.4 GHz only), not on the profile's name.
 - The 2.4 GHz minimum-rate advisory speaks only for a fixed rate on a WLAN with 802.11b support on, never under `auto`.
 - A 6 GHz DTIM value in a profile and `roaming_assistant_6e_enabled` are reported as not evaluable, because 6 GHz is detect-only.
-- Roaming Assistant is a per-WLAN compliance check next to Fast Roaming, matching UniFi's move of the setting to WLAN level.
-- Its target threshold is the conservative minimum of the site-aware corridor over the broadcasting access points' RF neighbours that carry the SSID.
+- Handoff Suggestions (802.11v) is a per-WLAN compliance check next to Fast Roaming, matching UniFi's move of the setting to WLAN level.
+- Its target threshold is the conservative minimum of the site-aware corridor over the broadcasting access points' RF neighbors that carry the SSID.
 - A WLAN whose broadcasting access points have incomplete data is reported `Incomplete` with the reason, not a ✓/✗ verdict from partial data.
 - The text report folds lines longer than 100 columns; a continuation starts under the value column or past the bullet.
 - `ssh.auth: controller` (the default) reads the controller-managed SSH password through the API key, which must belong to a full Administrator.

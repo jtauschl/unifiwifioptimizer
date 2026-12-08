@@ -342,7 +342,7 @@ def test_an_api_key_with_a_control_character_is_refused_through_the_real_loader(
     )
     assert cli.main(["sites"]) == ExitCode.CONFIG
     err = capsys.readouterr().err
-    assert "controller.api_key: must be 1..512 printable ASCII characters without spaces" in err
+    assert "controller.api_key: must be 1 to 512 printable ASCII characters without spaces" in err
     assert "TOPSECRET" not in err
 
 
@@ -372,12 +372,12 @@ def test_config_profiles_prints_the_shipped_profiles_without_a_configuration(
 
 
 @pytest.mark.security("T12")
-def test_config_profiles_appends_the_override_file_and_sanitises_it(
+def test_config_profiles_appends_the_override_file_and_sanitizes_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     override = tmp_path / "mine.yaml"
     shipped = shipped_profiles_text()
-    # A bidirectional override is printable to YAML but reorders what a reader sees; the sanitiser drops it.
+    # A bidirectional override is printable to YAML but reorders what a reader sees; the sanitizer drops it.
     override.write_text(shipped.replace("# Shipped WLAN profiles", "# Mine \u202ereversed", 1))
     assert cli.main(["--profiles-file", str(override), "config", "--profiles"]) == ExitCode.OK
     out = capsys.readouterr().out
@@ -473,11 +473,11 @@ def run_faked(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_run_without_scan_prints_the_text_report(run_faked: None, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["run", "--no-scan"]) == ExitCode.OK
     captured = capsys.readouterr()
-    assert "Site       default" in captured.out and "Neighbour scans skipped" in captured.out
-    assert "Neighbour RF was not evaluated" in captured.out
+    assert "Site       default" in captured.out and "Neighbor scans skipped" in captured.out
+    assert "Neighbor RF was not evaluated" in captured.out
     assert "WLAN       SSID-1" in captured.out and "AP         AP-1" in captured.out
-    assert "Neighbour AP:" not in captured.out and "Scope note" not in captured.out
-    assert "analysing site default" in captured.err and "scanning" not in captured.err
+    assert "Neighbor AP:" not in captured.out and "Scope note" not in captured.out
+    assert "analyzing site default" in captured.err and "scanning" not in captured.err
 
 
 def test_run_details_retains_the_complete_text_report(run_faked: None, capsys: pytest.CaptureFixture[str]) -> None:
@@ -499,7 +499,7 @@ def test_extended_no_scan_prints_unavailable_bands_in_text_and_json(
 ) -> None:
     assert cli.main(["run", "--extended", "--no-scan"]) == ExitCode.OK
     text = capsys.readouterr().out
-    assert "Channel plan unavailable (2.4 GHz, 5 GHz)" in text and "neighbour scan was not run" in text
+    assert "Channel plan unavailable (2.4 GHz, 5 GHz)" in text and "neighbor scan was not run" in text
     assert "Extended channel plan" not in text
     assert cli.main(["run", "--extended", "--no-scan", "--details"]) == ExitCode.OK
     assert "Extended channel plan" in capsys.readouterr().out
@@ -641,7 +641,7 @@ def _run_on_terminal(argv: list[str]) -> str:
     return out.getvalue()
 
 
-def test_run_colours_the_marks_on_a_terminal_and_never_in_redirected_output(
+def test_run_colors_the_marks_on_a_terminal_and_never_in_redirected_output(
     run_faked: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("NO_COLOR", raising=False)

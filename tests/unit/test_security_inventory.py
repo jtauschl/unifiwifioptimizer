@@ -3,7 +3,7 @@ names a topic.
 
 The claim is the `security` marker on the test itself (`@pytest.mark.security("T3")`), read from the AST of
 every module under tests/ rather than from pytest's collection, so the integration tier counts without
-Docker. The grammar is fixed on purpose: a marker in a position pytest would honour but this gate does not
+Docker. The grammar is fixed on purpose: a marker in a position pytest would honor but this gate does not
 understand would count for nothing, so every other shape fails here with its location. Two layers make that
 hold. Statically, every spelling of the mark generator (`<x>.mark`, a name bound to it) must sit in a
 position the gate reads — a dotted decorator, a `pytestmark` element, a `pytest.param(marks=...)`, or a
@@ -57,7 +57,7 @@ SECURITY_TOPICS: dict[str, str] = {
     "T9": "the SSH password never reaches argv, logs, exceptions or other children; only SSH_ASKPASS in password mode",
     "T10": "redaction on the real CLI --dump-api path",
     "T11": "Secret rendering is masked everywhere; the report JSON refuses a secret",
-    "T12": "every external string is sanitised before terminal output",
+    "T12": "every external string is sanitized before terminal output",
     "T13": (
         "configuration file permissions, owner, symlink, FIFO and check-then-read races; init writes 0600 with O_EXCL"
     ),
@@ -153,7 +153,7 @@ def _is_generator(node: ast.AST, aliases: set[str]) -> bool:
 def _dotted_chain(expr: ast.expr) -> list[ast.expr] | None:
     """The nodes of `a.b.c` or `a.b.c(...)` from the outside in, ending in the name; None for any other
     shape (a call of a call, a subscript, a `getattr`, a walrus), which is the shape pytest would still
-    honour but this gate cannot read."""
+    honor but this gate cannot read."""
     if isinstance(expr, ast.Call):
         expr = expr.func
     chain: list[ast.expr] = []
@@ -223,7 +223,7 @@ def _imports_pytest_internals(node: ast.AST) -> bool:
 
 
 def _adds_a_marker_at_run_time(node: ast.AST) -> bool:
-    """`item.add_marker(...)` / `request.applymarker(...)`: pytest honours these after collection, so no
+    """`item.add_marker(...)` / `request.applymarker(...)`: pytest honors these after collection, so no
     reader of the source — this gate or the collection-time cross-check — can see them."""
     return (
         isinstance(node, ast.Call)
@@ -542,7 +542,7 @@ BAD_SNIPPETS = [
         "import pytest\npytestmark = pytest.mark.security('T1')\npytestmark = pytest.mark.integration\n",
         "more than once",
     ),
-    # Spellings pytest honours that name the generator somewhere the gate does not read a mark from.
+    # Spellings pytest honors that name the generator somewhere the gate does not read a mark from.
     ("import pytest\n@getattr(pytest.mark, 'security')('T1')\ndef test_x(): ...\n", "outside a position"),
     ("import pytest\nmarks = [pytest.mark]\n@marks[0].security('T1')\ndef test_x(): ...\n", "outside a position"),
     ("import pytest\n((m,),) = ((pytest.mark,),)\n@m.security('T1')\ndef test_x(): ...\n", "outside a position"),

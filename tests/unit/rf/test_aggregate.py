@@ -61,7 +61,7 @@ def test_readings_without_a_frequency_are_all_used() -> None:
     assert consensus_readings([Sighting(-70), Sighting(-60)]) == [-70, -60]
 
 
-def test_passes_drop_bssids_without_a_usable_reading_and_honour_expected_channels() -> None:
+def test_passes_drop_bssids_without_a_usable_reading_and_honor_expected_channels() -> None:
     result = aggregate_passes(
         {
             "a": [Sighting(-70, 5180), Sighting(-40, 5500)],

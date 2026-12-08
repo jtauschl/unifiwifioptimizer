@@ -57,10 +57,10 @@ def test_the_commented_rf_block_matches_the_defaults_it_documents() -> None:
 # Every range and default the example file states in a comment, against the schema that enforces it.
 SITE = "sites.YOUR_SITE_ID"
 DOCUMENTED = {
-    "controller.timeout_s": (1, 120, 15, "(1..120, default 15)"),
-    f"{SITE}.ssh.scan_concurrency": (1, 8, 1, "(1..8, default 1)"),
-    f"{SITE}.ssh.scan_attempts": (1, 5, 2, "(1..5, default 2)"),
-    f"{SITE}.scan_passes": (1, 10, 1, "(1..10, default 1)"),
+    "controller.timeout_s": (1, 120, 15, "(1 to 120, default 15)"),
+    f"{SITE}.ssh.scan_concurrency": (1, 8, 1, "(1 to 8, default 1)"),
+    f"{SITE}.ssh.scan_attempts": (1, 5, 2, "(1 to 5, default 2)"),
+    f"{SITE}.scan_passes": (1, 10, 1, "(1 to 10, default 1)"),
 }
 DOCUMENTED_RF = {
     "noise_floor_dbm": (-105, -80),
@@ -126,15 +126,15 @@ def test_a_documented_rf_range_is_exactly_what_the_schema_accepts(key: str, boun
         for line in (ROOT / "config.example.yaml").read_text(encoding="utf-8").splitlines()
         if f"#   {key}:" in line
     )
-    assert f"{low}..{high}" in line
+    assert f"{low} to {high}" in line
     assert accepted(with_value(f"rf.{key}", low)) and accepted(with_value(f"rf.{key}", high))
     assert not accepted(with_value(f"rf.{key}", low - 1)) and not accepted(with_value(f"rf.{key}", high + 1))
 
 
 def test_the_documented_roaming_bounds_are_the_schema_bounds_and_the_floor_stays_below_the_ceiling() -> None:
     text = (ROOT / "config.example.yaml").read_text(encoding="utf-8")
-    assert "roam_floor_dbm: -75       # lowest roaming trigger, -95..-50, below the ceiling" in text
-    assert "roam_ceiling_dbm: -65     # highest roaming trigger, -95..-50" in text
+    assert "roam_floor_dbm: -75       # lowest roaming trigger, -95 to -50, below the ceiling" in text
+    assert "roam_ceiling_dbm: -65     # highest roaming trigger, -95 to -50" in text
 
     def rf(floor: int, ceiling: int) -> dict[str, Any]:
         document = example_document()

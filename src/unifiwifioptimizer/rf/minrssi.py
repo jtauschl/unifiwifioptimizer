@@ -4,12 +4,12 @@ The controller evaluates Minimum RSSI on the client's uplink as received by the 
 is converted by link reciprocity: RSSI_up - RSSI_down = P_client - P_AP.
 """
 
+from unifiwifioptimizer.domain.ranges import span
 from unifiwifioptimizer.rf.constants import (
     CLIENT_TX_RANGE,
     DB_TUNABLE_RANGE,
     DEFAULT_CLIENT_TX_DBM,
     DEFAULT_MIN_RSSI_OFFSET_DB,
-    span,
 )
 from unifiwifioptimizer.rf.corridor import Corridor
 
@@ -30,5 +30,5 @@ def recommend_min_rssi(
     """Hard-disconnect threshold `offset_db` below the corridor's lower edge (the soft-roam trigger),
     expressed on the uplink the AP measures."""
     if offset_db not in DB_TUNABLE_RANGE:
-        raise ValueError(f"min_rssi offset must be in {span(DB_TUNABLE_RANGE)} dB, got {offset_db}")
+        raise ValueError(f"rf.min_rssi_offset_db must be in {span(DB_TUNABLE_RANGE)} dB, got {offset_db}")
     return uplink_threshold(corridor.low - offset_db, tx_eff_ap_dbm, client_tx_dbm)

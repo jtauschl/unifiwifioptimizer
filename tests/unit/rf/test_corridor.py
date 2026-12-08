@@ -87,7 +87,7 @@ def test_corridor_edges_are_inclusive(rssi: int, inside: bool) -> None:
 
 
 @given(st.sampled_from(sorted(Band)), exponents, edges)
-def test_corridor_is_six_db_wide_with_integer_centre(band: Band, exponent: float, edge: CellEdge) -> None:
+def test_corridor_is_six_db_wide_with_integer_center(band: Band, exponent: float, edge: CellEdge) -> None:
     if band is Band.GHZ_6:
         return
     corridor = corridor_for(band, PathLossModel.custom(exponent), edge)

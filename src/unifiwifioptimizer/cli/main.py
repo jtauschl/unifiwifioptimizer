@@ -15,7 +15,13 @@ from pathlib import Path
 from unifiwifioptimizer import __version__
 from unifiwifioptimizer.adapters.clock import SystemClock
 from unifiwifioptimizer.adapters.ssh.hostkeys import KnownHostsStore, KnownHostsWriter, default_store_path
-from unifiwifioptimizer.adapters.ssh.openssh import OpenSshScanner, check_openssh_version
+from unifiwifioptimizer.adapters.ssh.openssh import (
+    UNQUOTABLE_PATH,
+    OpenSshScanner,
+    check_openssh_version,
+    is_quotable,
+    option_text,
+)
 from unifiwifioptimizer.adapters.unifi.client import UnifiClient
 from unifiwifioptimizer.adapters.unifi.dump import DumpWriter
 from unifiwifioptimizer.adapters.unifi.tls import TlsPolicy, observe_fingerprint
@@ -29,7 +35,7 @@ from unifiwifioptimizer.app.trust import (
     check_host_keys,
     trust_host_keys,
 )
-from unifiwifioptimizer.cli.exit_codes import ExitCode
+from unifiwifioptimizer.cli.exit_codes import SUBCOMMAND_EXITS, ExitCode, epilog
 from unifiwifioptimizer.cli.init_command import run_init
 from unifiwifioptimizer.cli.printed import printed_commands
 from unifiwifioptimizer.cli.progress import StderrProgress
@@ -51,14 +57,14 @@ from unifiwifioptimizer.domain.errors import (
 )
 from unifiwifioptimizer.domain.fingerprints import format_fingerprint
 from unifiwifioptimizer.domain.scan import FAILURE_ADVICE, ScanFailureKind, TrustStepContext, failure_step
-from unifiwifioptimizer.report.color import colourise, wants_colour
+from unifiwifioptimizer.report.color import colorize, wants_color
 from unifiwifioptimizer.report.json import render_json
 from unifiwifioptimizer.report.safe_text import safe_text
 from unifiwifioptimizer.report.skeleton import render_skeleton
 from unifiwifioptimizer.report.text import render_overview, render_report, render_site, render_sites
 
 SUBCOMMAND_HELP: dict[str, str] = {
-    "run": "analyse every configured site and print recommendations",
+    "run": "analyze every configured site and print recommendations",
     "sites": "list the sites the controller exposes",
     "site": "show one site's access points and WLANs",
     "config": "print a configuration skeleton for a site",
@@ -83,9 +89,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
         description=(
-            "RF-tuning and WLAN-baseline recommendations for UniFi access points. It changes no setting on the "
-            "controller or an access point; a scan briefly takes each radio off-channel."
+            "RF-tuning and WLAN-baseline recommendations for UniFi access points.\n"
+            "It changes no setting on the controller or an access point; a scan briefly\n"
+            "takes each radio off-channel."
         ),
+        epilog=epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"{PROGRAM} {__version__}")
     # `--known-hosts` belongs to two subcommands; every handler builds its printed commands from the same namespace.
@@ -110,7 +119,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="subcommand", metavar="<subcommand>", required=True)
     for name, help_text in SUBCOMMAND_HELP.items():
-        sub = subparsers.add_parser(name, help=help_text, description=help_text)
+        sub = subparsers.add_parser(
+            name,
+            help=help_text,
+            description=help_text,
+            epilog=epilog(name) if name in SUBCOMMAND_EXITS else None,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
+        sub.set_defaults(subparser=sub)
         if name == "config":
             sub.add_argument("site", nargs="?", help="site id (or its description when unambiguous)")
             sub.add_argument("--profiles", action="store_true", help="print the effective WLAN profiles instead")
@@ -130,7 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
                 help="print the full text evidence instead of the summary (ignored with --json)",
             )
             sub.add_argument(
-                "--no-scan", action="store_true", help="analyse the controller side only, no neighbour scans"
+                "--no-scan", action="store_true", help="analyze the controller side only, no neighbor scans"
             )
             sub.add_argument(
                 "--clients", action="store_true", help="read the associated clients (signal only, no identities)"
@@ -167,12 +183,22 @@ def _add_known_hosts_option(sub: argparse.ArgumentParser) -> None:
 
 
 def _known_hosts_path(args: argparse.Namespace, environ: Mapping[str, str]) -> Path:
-    """The store of this run. A path the person named is checked here, at the boundary: it names a file or is refused
-    before anything is contacted."""
-    if args.known_hosts is None:
-        return default_store_path(environ)
-    path: Path = args.known_hosts
-    KnownHostsStore(path).refuse_a_target_that_is_no_file()
+    """The store of this run, judged at the boundary before anything is contacted: ssh must be able to quote it, and a
+    path the person named must also name a file."""
+    path: Path = default_store_path(environ) if args.known_hosts is None else args.known_hosts
+    # ssh receives the store as a quoted option value and a quote cannot be quoted; the effective path decides, so a
+    # quoted state directory or working directory is refused here and not as a missing tool at the first scan.
+    text = option_text(path)
+    if not is_quotable(text):
+        shown = safe_text(text, max_chars=MAX_PATH_CHARS)
+        if args.known_hosts is None:
+            raise ConfigError(
+                "known_hosts",
+                f"{UNQUOTABLE_PATH}: {shown}; set XDG_STATE_HOME to a usable path, or unset it and use a usable HOME",
+            )
+        args.subparser.error(f"argument --known-hosts: {UNQUOTABLE_PATH} (resolved to {shown})")
+    if args.known_hosts is not None:
+        KnownHostsStore(path).refuse_a_target_that_is_no_file()
     return path
 
 
@@ -217,12 +243,12 @@ def _site(args: argparse.Namespace) -> ExitCode:
 def _config(args: argparse.Namespace) -> ExitCode:
     if args.profiles:
         if args.site is not None:
-            build_parser().error("--profiles prints the profiles; it takes no site")
+            args.subparser.error("--profiles prints the profiles; it takes no site")
         location = resolve_config_location(args.config_file)
         _warn_legacy_location(location)
         return _print_profiles(args.profiles_file, location)
     if args.site is None:
-        build_parser().error("config needs a site id, or --profiles")
+        args.subparser.error("config needs a site id, or --profiles")
     commands = _commands(args)
     loaded = load_config(args.config_file, commands)
     _warn_legacy(loaded)
@@ -246,7 +272,7 @@ def _print_profiles(override: Path | None, location: ConfigLocation) -> ExitCode
 
 
 def _print_lines(text: str) -> None:
-    # Line by line: the sanitiser treats a newline as a control character.
+    # Line by line: the sanitizer treats a newline as a control character.
     for line in text.splitlines():
         print(safe_text(line, max_chars=MAX_ERROR_CHARS))
 
@@ -257,7 +283,7 @@ def _init(args: argparse.Namespace) -> ExitCode:
         path = run_init(expand_user(args.config_file) if args.config_file is not None else default_config_path())
     except EOFError:
         raise ToolEnvironmentError(
-            "init asks for the controller URL and the API key and its input ended first; run it in a terminal"
+            "the input of init ended before the setup was finished; run it in a terminal"
         ) from None
     print(
         f"{PROGRAM}: wrote {safe_text(str(path), max_chars=MAX_PATH_CHARS)} (mode 0600); "
@@ -286,10 +312,11 @@ def _controller_fingerprint(args: argparse.Namespace) -> ExitCode:
 
 def _trust_host_keys(args: argparse.Namespace) -> ExitCode:
     commands = _commands(args)
+    store = _known_hosts_path(args, os.environ)
     loaded = load_config(args.config_file, commands)
     _warn_legacy(loaded)
     client, _ = _client(loaded, args, commands)
-    writer = KnownHostsWriter(_known_hosts_path(args, os.environ))
+    writer = KnownHostsWriter(store)
     report = trust_host_keys(
         client, loaded, writer, args.site, args.ap,
         assume_yes=args.yes, accept_unverified=args.accept_unverified, confirm=terminal_confirm,
@@ -319,8 +346,9 @@ def _result_line(result: TrustResult) -> str:
 def _host_key_gate(
     args: argparse.Namespace, environ: Mapping[str, str], commands: PrintedCommands
 ) -> Callable[[Sequence[TrustSubject]], None]:
-    """The questions a scanning `run` asks before its first scan; the answers come from the terminal only."""
-    writer = KnownHostsWriter(_known_hosts_path(args, environ))
+    """The questions a scanning `run` asks before its first scan; the answers come from the terminal only. The store
+    path is resolved and judged when the gate runs, which only a scanning site causes, so a run that scans nothing
+    never judges it."""
     policy = TrustPolicy(
         assume_yes=False,
         accept_unverified=False,
@@ -329,6 +357,7 @@ def _host_key_gate(
     )
 
     def gate(subjects: Sequence[TrustSubject]) -> None:
+        writer = KnownHostsWriter(_known_hosts_path(args, environ))
         print(f"{PROGRAM}: checking host keys...", file=sys.stderr)
         check_host_keys(
             subjects, writer, policy, lambda result: print(f"{PROGRAM}: {_result_line(result)}", file=sys.stderr)
@@ -351,15 +380,22 @@ def _warn_legacy_location(location: ConfigLocation) -> None:
         )
 
 
+def _check_environment(args: argparse.Namespace, environ: Mapping[str, str]) -> None:
+    """Runs only when a site scans: the store ssh will use and the ssh that will run the scans."""
+    _known_hosts_path(args, environ)
+    check_openssh_version(environ)
+
+
 def _run(args: argparse.Namespace) -> ExitCode:
     commands = _commands(args)
+    if args.known_hosts is not None:
+        _known_hosts_path(args, os.environ)
     loaded = load_config(args.config_file, commands)
     _warn_legacy(loaded)
     profiles = load_profiles(args.profiles_file, loaded.location).profiles
     client, dump = _client(loaded, args, commands)
     # One environment for the version check and the scans, so `ssh -V` judges the `ssh` the scan will run.
     environ = dict(os.environ)
-    _known_hosts_path(args, environ)
     progress = StderrProgress()
     try:
         result = run_analysis(
@@ -375,7 +411,8 @@ def _run(args: argparse.Namespace) -> ExitCode:
             with_clients=args.clients,
             skip_scan=args.no_scan,
             extended=args.extended,
-            environment_check=lambda: check_openssh_version(environ),
+            tool_version=__version__,
+            environment_check=lambda: _check_environment(args, environ),
             host_key_gate=_host_key_gate(args, environ, commands) if _can_ask_host_keys(args) else None,
         )
     finally:
@@ -386,20 +423,37 @@ def _run(args: argparse.Namespace) -> ExitCode:
     if args.json:
         print(render_json(result.reports), end="")
     else:
-        paint = colourise if wants_colour(sys.stdout, environ) else str
+        paint = colorize if wants_color(sys.stdout, environ) else str
         steps = TrustStepContext(gate_ran=result.host_key_gate_ran, commands=commands)
         for report in result.reports:
             text = render_report(report, steps=steps) if args.details else render_overview(report, steps=steps)
             print(paint(text), end="")
-    code = exit_code_for_run(result)
-    if code is ExitCode.HOST_KEY:
-        for line in host_key_exit_lines(result, commands):
-            print(line, file=sys.stderr)
-    return code
+    for line in exit_lines(result, commands):
+        print(line, file=sys.stderr)
+    return exit_code_for_run(result)
 
 
-def host_key_exit_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
-    """Exit 5, said in words: per site that had no verifiable access point, the host-key failures with their steps."""
+def exit_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
+    """The run's exit code, said in words: one line per site that causes it. A site that is only partial gets no line
+    in a run that exits 5, since the process does not return 6."""
+    verdict = result.verdict
+    if verdict is RunVerdict.NO_VERIFIABLE_AP:
+        return _host_key_lines(result, commands)
+    if verdict is RunVerdict.PARTIAL:
+        return [
+            safe_text(
+                f"{PROGRAM}: exit {int(ExitCode.PARTIAL)}: site {outcome.site_id}: partial result "
+                f"({', '.join(reason.words for reason in outcome.partial_reasons)})",
+                max_chars=MAX_ERROR_CHARS,
+            )
+            for outcome in result.outcomes
+            if outcome.partial_reasons
+        ]
+    return []
+
+
+def _host_key_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
+    """Exit 5: per site that had no verifiable access point, the host-key failures with their steps."""
     context = TrustStepContext(gate_ran=result.host_key_gate_ran, commands=commands)
     lines: list[str] = []
     for outcome in result.outcomes:

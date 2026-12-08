@@ -1,4 +1,4 @@
-"""Per-AP Roaming Assistant (Handoff Suggestions) threshold (docs/ALGORITHM.md §7).
+"""Per-AP Handoff Suggestions (802.11v) threshold (docs/ALGORITHM.md §7).
 
 The threshold is derived on the downlink, where the published client roaming triggers live, clamped
 there, and then converted to the uplink the controller evaluates it on.
@@ -7,6 +7,7 @@ there, and then converted to the uplink the controller evaluates it on.
 from dataclasses import dataclass
 
 from unifiwifioptimizer.domain.analysis import RoamingCap
+from unifiwifioptimizer.domain.ranges import span
 from unifiwifioptimizer.rf.constants import (
     DB_TUNABLE_RANGE,
     DBM_TUNABLE_RANGE,
@@ -15,7 +16,6 @@ from unifiwifioptimizer.rf.constants import (
     DEFAULT_ROAM_FLOOR_DBM,
     DEFAULT_ROAM_MARGIN_DB,
     DEFAULT_ROAM_OFFSET_DB,
-    span,
 )
 from unifiwifioptimizer.rf.corridor import Corridor
 from unifiwifioptimizer.rf.minrssi import uplink_threshold
@@ -55,20 +55,20 @@ class RoamingRecommendation:
 
 def recommend_roaming(
     corridor: Corridor,
-    weakest_neighbour_rssi: int | None,
+    weakest_neighbor_rssi: int | None,
     tx_eff_ap_dbm: int,
     client_tx_dbm: int = DEFAULT_CLIENT_TX_DBM,
     tunables: RoamingTunables = DEFAULT_TUNABLES,
 ) -> RoamingRecommendation:
-    """Downlink threshold = corridor.low + offset, capped by the weakest neighbour only when that
-    neighbour is below the corridor, clamped to [floor, ceiling], then converted to the uplink."""
+    """Downlink threshold = corridor.low + offset, capped by the weakest neighbor only when that
+    neighbor is below the corridor, clamped to [floor, ceiling], then converted to the uplink."""
     default = corridor.low + tunables.offset_db
     threshold = default
     cap = RoamingCap.NONE
     raw_cap: int | None = None
-    if weakest_neighbour_rssi is not None and weakest_neighbour_rssi < corridor.low:
+    if weakest_neighbor_rssi is not None and weakest_neighbor_rssi < corridor.low:
         # weakest < low <= default and margin >= 0, so the cap is always below the default.
-        threshold = raw_cap = weakest_neighbour_rssi - tunables.margin_db
+        threshold = raw_cap = weakest_neighbor_rssi - tunables.margin_db
         cap = RoamingCap.FLOOR if threshold < tunables.floor_dbm else RoamingCap.MARGIN
     threshold = min(max(threshold, tunables.floor_dbm), tunables.ceiling_dbm)
     return RoamingRecommendation(

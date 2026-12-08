@@ -1,22 +1,22 @@
-"""Adjacency groups: the connected components of the configured neighbour graph, each with the pairs that
+"""Adjacency groups: the connected components of the configured neighbor graph, each with the pairs that
 miss a sighting (one or both directions, with the reasons), the overlapping adjacent channels per band and
 the reuse verdict."""
 
 from unifiwifioptimizer.analysis.channels import ChannelAnalysis, components
-from unifiwifioptimizer.analysis.neighbors import EVALUATED_BANDS, NeighbourMatrix
+from unifiwifioptimizer.analysis.neighbors import EVALUATED_BANDS, NeighborMatrix
 from unifiwifioptimizer.domain.analysis import MissDirection
 from unifiwifioptimizer.domain.models import Band
 from unifiwifioptimizer.domain.report import GroupReport, MissingPair
 
 
-def group_reports(matrix: NeighbourMatrix, channels: ChannelAnalysis) -> tuple[GroupReport, ...]:
+def group_reports(matrix: NeighborMatrix, channels: ChannelAnalysis) -> tuple[GroupReport, ...]:
     reports: list[GroupReport] = []
-    for component in components(matrix.neighbours):
+    for component in components(matrix.neighbors):
         members = tuple(sorted(component))
         missing: list[MissingPair] = []
         overlapping: list[tuple[Band, str, str]] = []
         for a in members:
-            for b in sorted(matrix.neighbours.get(a, frozenset())):
+            for b in sorted(matrix.neighbors.get(a, frozenset())):
                 if b <= a or b not in component:
                     continue
                 for band in EVALUATED_BANDS:
@@ -25,9 +25,12 @@ def group_reports(matrix: NeighbourMatrix, channels: ChannelAnalysis) -> tuple[G
                     a_missing = a_at_b is not None and a_at_b.rssi_dbm is None
                     b_missing = b_at_a is not None and b_at_a.rssi_dbm is None
                     if a_missing or b_missing:
-                        reasons = tuple(
-                            f"{x.peer}: {x.why.words}" for x in (a_at_b, b_at_a) if x is not None and x.rssi_dbm is None
-                        )
+                        missed = [x for x in (a_at_b, b_at_a) if x is not None and x.rssi_dbm is None]
+                        reasons: tuple[str, ...]
+                        if len(missed) == 2 and missed[0].why is missed[1].why:
+                            reasons = (missed[0].why.words,)
+                        else:
+                            reasons = tuple(f"{x.peer}: {x.why.words}" for x in missed)
                         if a_missing and b_missing:
                             direction = MissDirection.BOTH
                         else:

@@ -96,9 +96,9 @@ class RadioStats:
     # HT40 secondary channel position on 2.4 GHz: -1 below, 1 above, 0 or None without a secondary.
     extension_channel: int | None
     observed_tx_dbm: int | None
-    channel_utilisation_pct: int | None
-    self_rx_utilisation_pct: int | None
-    self_tx_utilisation_pct: int | None
+    channel_utilization_pct: int | None
+    self_rx_utilization_pct: int | None
+    self_tx_utilization_pct: int | None
     tx_retries_pct: float | None
     # The controller sends -1 when no clients contribute; that sentinel becomes None.
     satisfaction_pct: int | None
@@ -147,7 +147,7 @@ class AccessPoint:
 
     @property
     def offline(self) -> bool:
-        """Only an explicit `disconnected` counts; an absent or unfamiliar state is analysed normally."""
+        """Only an explicit `disconnected` counts; an absent or unfamiliar state is analyzed normally."""
         return self.state is DeviceState.DISCONNECTED
 
     def radio(self, band: Band) -> Radio | None:

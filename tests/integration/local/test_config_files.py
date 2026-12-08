@@ -1,4 +1,4 @@
-"""File-system behaviour of the configuration loader: permissions, symlinks, special files, creation."""
+"""File-system behavior of the configuration loader: permissions, symlinks, special files, creation."""
 
 import os
 import stat

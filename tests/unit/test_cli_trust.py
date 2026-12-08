@@ -17,7 +17,7 @@ from unifiwifioptimizer.app.trust import TrustOutcome, TrustPolicy, TrustReport,
 from unifiwifioptimizer.cli import main as cli
 from unifiwifioptimizer.cli.exit_codes import ExitCode
 from unifiwifioptimizer.cli.prompt import terminal_confirm
-from unifiwifioptimizer.domain.errors import HostKeyTrustError
+from unifiwifioptimizer.domain.errors import ConfigError, HostKeyTrustError
 from unifiwifioptimizer.domain.hostkeys import TrustRefusalKind
 
 
@@ -235,7 +235,7 @@ def test_the_chain_from_the_decision_to_the_terminal_declines_with_the_warning_a
     ]
 
 
-def test_the_closing_line_counts_failures_only_and_pluralises(
+def test_the_closing_line_counts_failures_only_and_pluralizes(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def result(name: str, outcome: TrustOutcome) -> TrustResult:
@@ -335,8 +335,6 @@ def test_a_store_error_at_a_later_access_point_leaves_the_stored_keys_on_stdout(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    from unifiwifioptimizer.domain.errors import ConfigError
-
     handled, _ = real_trust
 
     class Breaking(KnownHostsWriter):
@@ -461,3 +459,50 @@ def test_a_store_path_that_is_no_file_stops_the_command_before_anything_is_done(
     err = capsys.readouterr().err
     assert (f"{Path(store)} names no file" if store != "directory" else "directory is not a regular file") in err
     assert [p.name for p in tmp_path.iterdir()] == ["directory"]
+
+
+@pytest.mark.parametrize("argv", [["trust-host-keys", "--site", "default"], ["run"], ["run", "--no-scan"]])
+def test_a_store_path_ssh_cannot_quote_is_refused_before_the_configuration_is_read(
+    argv: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def never(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the configuration was read before the store path was judged")
+
+    monkeypatch.setattr(cli, "load_config", never)
+    with pytest.raises(SystemExit) as refused:
+        cli.main([*argv, f'--known-hosts={tmp_path}/qu"ote/known_hosts'])
+    assert refused.value.code == 2
+    assert 'argument --known-hosts: a path handed to ssh must not contain `"` or NUL' in capsys.readouterr().err
+
+
+def test_a_default_store_under_a_quoted_directory_is_judged_only_when_a_site_scans(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: dict[str, Callable[[], None]] = {}
+
+    def run_stub(*args: object, environment_check: Callable[[], None], **kwargs: object) -> RunResult:
+        captured["check"] = environment_check
+        return RunResult(reports=(), outcomes=(), host_key_gate_ran=False)
+
+    monkeypatch.setenv("XDG_STATE_HOME", f'{tmp_path}/sta"te')
+    monkeypatch.setattr(cli, "load_config", lambda explicit=None, commands=None: loaded())
+    monkeypatch.setattr(cli, "_client", lambda loaded_config, args, commands: (FixtureApi(), None))
+    monkeypatch.setattr(cli, "run_analysis", run_stub)
+    monkeypatch.setattr(cli, "load_profiles", lambda override, location: type("P", (), {"profiles": None})())
+    assert cli.main(["run", "--no-scan"]) == ExitCode.OK
+    with pytest.raises(ConfigError, match="usable HOME"):
+        captured["check"]()
+
+
+def test_a_terminal_run_that_scans_nothing_never_judges_a_default_store_ssh_cannot_quote(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", f'{tmp_path}/sta"te')
+    monkeypatch.setattr(
+        cli,
+        "load_config",
+        lambda explicit=None, commands=None: configured({"default": {"wlans": {"SSID-1": "Standard"}}}),
+    )
+    monkeypatch.setattr(cli, "_client", lambda loaded_config, args, commands: (FixtureApi(), None))
+    streams(monkeypatch, stdin=True, stdout=True, stderr=True)
+    assert cli.main(["run"]) == ExitCode.OK

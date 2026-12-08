@@ -167,7 +167,7 @@ def test_fixture_u7_lite_runs_below_its_configured_5ghz_power() -> None:
     assert (radio_5g.configured_tx_dbm, radio_5g.max_tx_dbm, stats_5g.observed_tx_dbm) == (24, 24, 18)
     assert (radio_5g.channel, radio_5g.width_mhz, stats_5g.extension_channel) == (60, 80, 1)
     assert radio_5g.tx_power_mode is TxPowerMode.CUSTOM
-    assert (stats_5g.channel_utilisation_pct, stats_5g.tx_retries_pct, stats_5g.client_count) == (1, 21.3, 4)
+    assert (stats_5g.channel_utilization_pct, stats_5g.tx_retries_pct, stats_5g.client_count) == (1, 21.3, 4)
 
 
 def test_fixture_auto_radio_has_no_configured_channel_and_runs_above_its_stale_power() -> None:
@@ -199,7 +199,7 @@ def test_fixture_auto_radio_has_no_configured_channel_and_runs_above_its_stale_p
     assert stats_2g.satisfaction_pct is None and stats_5g.extension_channel == 1
 
 
-def test_fixture_sentinels_and_string_widths_are_normalised() -> None:
+def test_fixture_sentinels_and_string_widths_are_normalized() -> None:
     result = parse.parse_devices(fixture("stat_device.json"))
     u7 = result.access_points[1]
     radio_2g, stats_2g = u7.radio(Band.GHZ_2), u7.stats(Band.GHZ_2)
@@ -337,7 +337,7 @@ def test_a_gateway_with_a_built_in_radio_counts_as_an_access_point() -> None:
         ({"radio_table": [radio(ht="²")]}, "$.data[0].radio_table[0].ht: unknown channel width"),
         ({"radio_table": [radio(ht="8" * 5000)]}, "$.data[0].radio_table[0].ht: unknown channel width"),
         ({"radio_table": [radio(ht="٨٠")]}, "$.data[0].radio_table[0].ht: unknown channel width"),
-        ({"radio_table": [radio(channel=300)]}, "$.data[0].radio_table[0].channel: outside 1..253"),
+        ({"radio_table": [radio(channel=300)]}, "$.data[0].radio_table[0].channel: outside 1 to 253"),
         ({"radio_table": "none"}, "$.data[0].radio_table: expected a list"),
         ({"radio_table": [1]}, "$.data[0].radio_table[0]: expected an object"),
     ],
@@ -375,7 +375,7 @@ def test_unparsable_reasons_never_echo_controller_text() -> None:
 def test_problem_paths_count_every_record_including_skipped_ones() -> None:
     result = parse.parse_devices(envelope({"type": "usw"}, device(mac=None), device(radio_table=[radio(nss=0)])))
     assert result.unparsable[0].reason == "$.data[1].mac: expected a string"
-    assert plain_problems(result.problems) == (FieldProblem("$.data[2].radio_table[0].nss", "outside 1..8"),)
+    assert plain_problems(result.problems) == (FieldProblem("$.data[2].radio_table[0].nss", "outside 1 to 8"),)
 
 
 def test_a_radio_keeps_only_band_and_width_mandatory() -> None:
@@ -404,9 +404,9 @@ def test_a_fixed_channel_given_as_a_digit_string_is_the_configured_channel() -> 
         ("\uff16", "expected an integer or a digit string"),
         ("6.0", "expected an integer or a digit string"),
         (" 6", "expected an integer or a digit string"),
-        ("0", "outside 1..253"),
-        ("254", "outside 1..253"),
-        (254, "outside 1..253"),
+        ("0", "outside 1 to 253"),
+        ("254", "outside 1 to 253"),
+        (254, "outside 1 to 253"),
         (None, "expected an integer or a digit string"),
         (True, "expected an integer or a digit string"),
     ],
@@ -637,7 +637,7 @@ def test_parse_wlans_isolates_a_broken_record_and_collects_problems() -> None:
     result = parse.parse_wlans(envelope(wlan(dtim_ng=0), wlan(_id=None), wlan(group_rekey="never")))
     assert [w.dtim_ng for w in result.items] == [None, None]
     assert plain_problems(result.problems) == (
-        FieldProblem("$.data[0].dtim_ng", "outside 1..255"),
+        FieldProblem("$.data[0].dtim_ng", "outside 1 to 255"),
         FieldProblem("$.data[1]._id", "expected a string"),
         FieldProblem("$.data[2].group_rekey", "expected an integer"),
     )
@@ -695,7 +695,7 @@ def test_connectivity_and_mgmt_flags_come_from_their_own_records() -> None:
         ("1000", None, "expected a numeric country code"),
         ("٢٧٦", None, "expected a numeric country code"),
         ("2" * 5000, None, "expected a numeric country code"),
-        (1000, None, "outside 0..999"),
+        (1000, None, "outside 0 to 999"),
         (None, None, None),
     ],
 )
@@ -824,7 +824,7 @@ def test_mgmt_without_a_password_has_no_secret() -> None:
     assert result.mgmt is not None and result.mgmt.ssh_password is None and result.mgmt.ssh_enabled is False
 
 
-def test_clients_without_an_access_point_or_band_are_counted_not_modelled() -> None:
+def test_clients_without_an_access_point_or_band_are_counted_not_modeled() -> None:
     payload = envelope(
         client(),
         client(is_wired=True),
@@ -974,7 +974,7 @@ def test_optional_ranges_are_inclusive_at_both_ends(
         assert problems_of(parser(build(ok))) == ()
     for bad in (allowed.start - 1, allowed.stop):
         assert problems_of(parser(build(bad))) == (
-            FieldProblem(f"$.data[0].{field}", f"outside {allowed.start}..{allowed.stop - 1}"),
+            FieldProblem(f"$.data[0].{field}", f"outside {allowed.start} to {allowed.stop - 1}"),
         )
 
 
@@ -1003,7 +1003,7 @@ def test_mandatory_channel_range_and_radio_cap_make_the_device_unparsable() -> N
         assert parse.parse_devices(envelope(device(radio_table=[radio(channel=ok)]))).unparsable == ()
     for bad in (CHANNEL_RANGE.start - 1, CHANNEL_RANGE.stop):
         result = parse.parse_devices(envelope(device(radio_table=[radio(channel=bad)])))
-        assert result.unparsable[0].reason == "$.data[0].radio_table[0].channel: outside 1..253"
+        assert result.unparsable[0].reason == "$.data[0].radio_table[0].channel: outside 1 to 253"
     assert parse.parse_devices(envelope(device(radio_table=[radio()] * MAX_RADIOS_PER_DEVICE))).unparsable == ()
     result = parse.parse_devices(envelope(device(radio_table=[radio()] * (MAX_RADIOS_PER_DEVICE + 1))))
     assert result.unparsable[0].reason == f"$.data[0].radio_table: more than {MAX_RADIOS_PER_DEVICE} items"
@@ -1016,8 +1016,8 @@ def test_satisfaction_sentinel_sits_just_below_the_percent_range() -> None:
 
     assert satisfaction(0) == (0, ()) and satisfaction(100) == (100, ())
     assert satisfaction(-1) == (None, ())
-    assert satisfaction(-2) == (None, (FieldProblem("$.data[0].satisfaction", "outside 0..100"),))
-    assert satisfaction(101) == (None, (FieldProblem("$.data[0].satisfaction", "outside 0..100"),))
+    assert satisfaction(-2) == (None, (FieldProblem("$.data[0].satisfaction", "outside 0 to 100"),))
+    assert satisfaction(101) == (None, (FieldProblem("$.data[0].satisfaction", "outside 0 to 100"),))
 
 
 def test_vaps_and_stats_caps_turn_into_problems() -> None:

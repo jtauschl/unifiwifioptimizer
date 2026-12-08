@@ -1,4 +1,4 @@
-"""Builders for analysis tests: the anonymised four-AP site plus synthetic scans.
+"""Builders for analysis tests: the anonymized four-AP site plus synthetic scans.
 
 Fixture facts the tests lean on (tests/fixtures/stat_device.json): AP-1 runs both radios in `auto` with stale
 configured powers (2.4 GHz configured 6 / observed 17, 5 GHz 19 / 20, channels 6 and 44); AP-2 is Custom at
@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 PROFILES = shipped_profiles()
+TOOL_VERSION = "0.5.0"
 SITE_ID = "default"
 
 
@@ -164,7 +165,7 @@ def stats_of(ap: AccessPoint, band: Band) -> RadioStats:
 
 
 def golden_input(*, clients: bool = False, skip_scan: bool = False) -> "SiteAnalysisInput":
-    """The anonymised four-AP site with a synthetic three-pass scan: the chain AP-1 — AP-2 — AP-3 — AP-4, every
+    """The anonymized four-AP site with a synthetic three-pass scan: the chain AP-1 — AP-2 — AP-3 — AP-4, every
     pair heard in both directions on both bands except AP-3 at AP-4 on 5 GHz (missed both ways), AP-4's 2.4 GHz
     band `empty` in every pass, plus a few foreign BSSs. Deterministic, so the golden files are stable."""
     from unifiwifioptimizer.analysis.inputs import SiteAnalysisInput
@@ -200,14 +201,15 @@ def golden_input(*, clients: bool = False, skip_scan: bool = False) -> "SiteAnal
                 passes.setdefault(scanner, []).append(
                     scan_pass(band_scan(Band.GHZ_2, tuple(two)), band_scan(Band.GHZ_5, tuple(five)))
                 )
-    neighbours = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-3"}), "AP-3": frozenset({"AP-4"})}
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-3"}), "AP-3": frozenset({"AP-4"})}
     return SiteAnalysisInput(
         snapshot=snap,
         scan=ScanSkipped() if skip_scan else site_scan(snap, passes),
-        neighbours=neighbours,
+        neighbors=neighbors,
         environment=PathLossModel.from_preset("Residential"),
         rf=RfSettings(),
         scan_passes=3,
+        tool_version=TOOL_VERSION,
         wlan_profiles={"SSID-1": "Standard", "SSID-2": "Compat", "SSID-3": "Hotspot"},
         profiles=PROFILES,
     )

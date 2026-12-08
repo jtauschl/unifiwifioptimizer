@@ -61,7 +61,7 @@ def run(
 
 
 @pytest.mark.parametrize("source", UNREADABLE_SPELLINGS.values(), ids=UNREADABLE_SPELLINGS.keys())
-def test_a_marker_pytest_honours_but_the_gate_cannot_read_fails_the_session(
+def test_a_marker_pytest_honors_but_the_gate_cannot_read_fails_the_session(
     pytester: pytest.Pytester, source: str
 ) -> None:
     result = run(pytester, test_spelling=source)

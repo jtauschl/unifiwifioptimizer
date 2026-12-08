@@ -41,12 +41,12 @@ def _valid(channel: int, width: int) -> bool:
 
 
 @pytest.mark.parametrize(("channel", "mhz"), [(1, 2412), (6, 2437), (11, 2462), (13, 2472), (14, 2484)])
-def test_2g_centre_frequencies(channel: int, mhz: int) -> None:
+def test_2g_center_frequencies(channel: int, mhz: int) -> None:
     assert center_frequency_mhz(Band.GHZ_2, channel) == mhz
 
 
 @pytest.mark.parametrize(("channel", "mhz"), [(36, 5180), (100, 5500), (149, 5745), (165, 5825), (177, 5885)])
-def test_5g_centre_frequencies(channel: int, mhz: int) -> None:
+def test_5g_center_frequencies(channel: int, mhz: int) -> None:
     assert center_frequency_mhz(Band.GHZ_5, channel) == mhz
 
 
@@ -141,7 +141,7 @@ def test_the_guard_band_makes_channel_14_overlap_channel_11() -> None:
     assert not channels_overlap(Band.GHZ_2, 10, 20, 14, 20)
 
 
-def test_adjacent_2g_channels_overlap_and_40_mhz_overlaps_its_neighbours() -> None:
+def test_adjacent_2g_channels_overlap_and_40_mhz_overlaps_its_neighbors() -> None:
     assert channels_overlap(Band.GHZ_2, 1, 20, 5, 20)
     assert channels_overlap(Band.GHZ_2, 1, 40, 6, 20)
     assert not channels_overlap(Band.GHZ_2, 1, 20, 6, 20)
@@ -187,19 +187,19 @@ def test_an_empty_graph_is_feasible() -> None:
     assert channel_reuse_feasible({}, 3)
 
 
-def test_colouring_backtracks_where_a_greedy_order_would_fail() -> None:
-    # Both graphs are 2-colourable; a greedy assignment in node order paints a and b alike and then
+def test_coloring_backtracks_where_a_greedy_order_would_fail() -> None:
+    # Both graphs are 2-colorable; a greedy assignment in node order paints a and b alike and then
     # cannot place d (first graph) or e (second graph).
     assert channel_reuse_feasible({"a": ["d"], "b": ["c"], "c": ["d"], "d": []}, 2)
     assert channel_reuse_feasible({"a": ["d", "e"], "b": ["c"], "c": ["e"], "d": [], "e": []}, 2)
 
 
-def brute_force_colourable(adjacency: dict[str, list[str]], colours: int) -> bool:
+def brute_force_colorable(adjacency: dict[str, list[str]], colors: int) -> bool:
     nodes = sorted(adjacency)
     edges = {(n, m) for n in nodes for m in adjacency[n] if m in adjacency and m != n}
     return any(
         all(assignment[nodes.index(n)] != assignment[nodes.index(m)] for n, m in edges)
-        for assignment in itertools.product(range(colours), repeat=len(nodes))
+        for assignment in itertools.product(range(colors), repeat=len(nodes))
     )
 
 
@@ -209,10 +209,10 @@ def brute_force_colourable(adjacency: dict[str, list[str]], colours: int) -> boo
     ),
     st.integers(1, 4),
 )
-def test_colouring_agrees_with_brute_force(edge_lists: list[frozenset[int]], colours: int) -> None:
+def test_coloring_agrees_with_brute_force(edge_lists: list[frozenset[int]], colors: int) -> None:
     nodes = [f"ap{i}" for i in range(len(edge_lists))]
     adjacency = {n: [nodes[j] for j in edge_lists[i]] for i, n in enumerate(nodes)}
-    assert channel_reuse_feasible(adjacency, colours) == brute_force_colourable(adjacency, colours)
+    assert channel_reuse_feasible(adjacency, colors) == brute_force_colorable(adjacency, colors)
 
 
 @given(st.integers(2, 6), st.integers(1, 6))

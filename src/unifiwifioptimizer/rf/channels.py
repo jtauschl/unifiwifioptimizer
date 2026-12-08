@@ -1,4 +1,4 @@
-"""Channel geometry: centre frequencies, bonded 5 GHz blocks, spectral overlap, DFS, channel-reuse
+"""Channel geometry: center frequencies, bonded 5 GHz blocks, spectral overlap, DFS, channel-reuse
 feasibility (IEEE 802.11 Annex E, EN 301 893; docs/ALGORITHM.md §8 and §9)."""
 
 from collections.abc import Hashable, Iterable, Mapping
@@ -91,7 +91,7 @@ def channel_block_5g(channel: int, width_mhz: int) -> ChannelBlock:
     """The bonded block containing `channel`; a block must lie inside one UNII range."""
     base, count = _unii_range(channel)
     if width_mhz in PUNCTURED_WIDTHS_5G:
-        raise ValueError(f"unsupported {width_mhz} MHz width (Wi-Fi 7 punctured channel, not modelled)")
+        raise ValueError(f"unsupported {width_mhz} MHz width (Wi-Fi 7 punctured channel, not modeled)")
     if width_mhz not in WIDTHS_5G:
         raise ValueError(f"unsupported 5 GHz width {width_mhz} MHz")
     size = width_mhz // 20
@@ -123,9 +123,9 @@ def cac_seconds(channel: int, width_mhz: int = 20) -> int | None:
 
 
 def block_center_frequency_2g_mhz(channel: int, width_mhz: int, extension_channel: int | None) -> int:
-    """Centre of the occupied 2.4 GHz block. A 40 MHz block is the primary 20 MHz channel plus the secondary
-    above (`extension_channel` 1) or below (-1), so its centre sits 10 MHz off the primary; without the
-    secondary's position the primary's frequency is the best available centre (a known inexactness)."""
+    """Center of the occupied 2.4 GHz block. A 40 MHz block is the primary 20 MHz channel plus the secondary
+    above (`extension_channel` 1) or below (-1), so its center sits 10 MHz off the primary; without the
+    secondary's position the primary's frequency is the best available center (a known inexactness)."""
     if width_mhz not in WIDTHS_2G:
         raise ValueError(f"unsupported 2.4 GHz width {width_mhz} MHz")
     frequency = center_frequency_mhz(Band.GHZ_2, channel)
@@ -143,7 +143,7 @@ def channels_overlap(
     extension_a: int | None = None,
     extension_b: int | None = None,
 ) -> bool:
-    """Whether two channel/width pairs occupy overlapping spectrum; on 2.4 GHz the 40 MHz block centres follow
+    """Whether two channel/width pairs occupy overlapping spectrum; on 2.4 GHz the 40 MHz block centers follow
     the extension channels when they are known."""
     if band is Band.GHZ_5:
         return channel_block_5g(channel_a, width_a).overlaps(channel_block_5g(channel_b, width_b))
@@ -157,28 +157,28 @@ def channels_overlap(
 
 
 def channel_reuse_feasible(adjacency: Mapping[Node, Iterable[Node]], channels: int) -> bool:
-    """Whether every AP in the adjacency graph can get a channel distinct from all its neighbours using
-    at most `channels` channels (proper graph colouring; exact search, the graphs are small)."""
+    """Whether every AP in the adjacency graph can get a channel distinct from all its neighbors using
+    at most `channels` channels (proper graph coloring; exact search, the graphs are small)."""
     nodes = sorted(adjacency, key=str)
-    neighbours: dict[Node, set[Node]] = {n: set() for n in nodes}
+    neighbors: dict[Node, set[Node]] = {n: set() for n in nodes}
     for n in nodes:
         for m in adjacency[n]:
-            # A neighbour that is not itself a node has no channel of its own to conflict with.
-            if m in neighbours:
-                neighbours[n].add(m)
-                neighbours[m].add(n)
-    colour: dict[Node, int] = {}
+            # A neighbor that is not itself a node has no channel of its own to conflict with.
+            if m in neighbors:
+                neighbors[n].add(m)
+                neighbors[m].add(n)
+    color: dict[Node, int] = {}
 
     def assign(index: int) -> bool:
         if index == len(nodes):
             return True
         node = nodes[index]
         for candidate in range(channels):
-            if all(colour.get(m) != candidate for m in neighbours[node]):
-                colour[node] = candidate
+            if all(color.get(m) != candidate for m in neighbors[node]):
+                color[node] = candidate
                 if assign(index + 1):
                     return True
-                del colour[node]
+                del color[node]
         return False
 
     return assign(0)

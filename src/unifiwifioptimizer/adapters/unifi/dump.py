@@ -18,7 +18,7 @@ from unifiwifioptimizer.domain.secrets import is_secret_key
 
 
 def redact(value: Any) -> Any:
-    """Mask every value under a secret-looking key, at any depth; a second line of defence after the projection."""
+    """Mask every value under a secret-looking key, at any depth; a second line of defense after the projection."""
     if isinstance(value, dict):
         return {k: (MASK if isinstance(k, str) and is_secret_key(k) else redact(v)) for k, v in value.items()}
     if isinstance(value, list):

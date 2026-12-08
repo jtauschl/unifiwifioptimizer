@@ -12,7 +12,7 @@ RLO = chr(0x202E)
 
 
 @pytest.mark.security("T12")
-def test_stderr_progress_sanitises_names_and_names_the_failure_kind() -> None:
+def test_stderr_progress_sanitizes_names_and_names_the_failure_kind() -> None:
     out = io.StringIO()
     progress = StderrProgress(out)
     hostile = "AP-\x1b[2J" + RLO + "1"
@@ -32,7 +32,7 @@ def test_stderr_progress_sanitises_names_and_names_the_failure_kind() -> None:
         "  a scan takes each radio off-channel briefly; clients on it lose service for that time",
         f"    {safe}: scan failed (scan timed out, pass 1/3)",
         f'    {safe}: scan failed (SSH login refused, pass 2/3): ssh said "Permission denied"',
-        "  analysing site site...",
+        "  analyzing site site...",
     ]
 
 
@@ -64,7 +64,7 @@ def test_interactive_scan_rewrites_one_bounded_line_and_clears_it_before_errors(
     assert "    AP: scan failed (scan timed out, pass 1/3)\n" in text
     assert all(_cell_width(part) <= 39 for part in text.split("\r") if part.startswith("  Scanning"))
     assert "pass 2/3" in text
-    assert text.endswith("  analysing site site...\n")
+    assert text.endswith("  analyzing site site...\n")
 
 
 def test_finish_ends_an_unfinished_status_line(monkeypatch: pytest.MonkeyPatch) -> None:

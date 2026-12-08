@@ -34,7 +34,7 @@ from unifiwifioptimizer.domain.secrets import Secret, is_secret_key
     ],
 )
 @pytest.mark.security("T10")
-def test_secret_keys_are_recognised(key: str) -> None:
+def test_secret_keys_are_recognized(key: str) -> None:
     assert is_secret_key(key)
 
 

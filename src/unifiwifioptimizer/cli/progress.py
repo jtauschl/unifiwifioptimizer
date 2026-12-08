@@ -91,4 +91,4 @@ class StderrProgress:
             self._say(f"    {safe_text(ap_name)}: scan failed ({advice.words}, pass {pass_index + 1}/{passes}){cause}")
 
     def analysis_started(self, site_id: str) -> None:
-        self._say(f"  analysing site {safe_text(site_id)}...")
+        self._say(f"  analyzing site {safe_text(site_id)}...")

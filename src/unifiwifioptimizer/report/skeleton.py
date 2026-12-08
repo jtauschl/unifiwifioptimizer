@@ -47,7 +47,7 @@ def render_skeleton(overview: SiteOverview) -> str:
     lines += [f"      {yaml_scalar(name)}: Standard" for name in wlans] or ["      # no WLANs reported"]
     lines += [
         "",
-        "    # Which access points can hear each other: fill in the neighbours of every access point;",
+        "    # Which access points can hear each other: fill in the neighbors of every access point;",
         "    # the tool cannot know your floor plan. Scans run between the listed pairs only.",
         "    neighbors:",
     ]

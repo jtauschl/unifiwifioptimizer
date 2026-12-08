@@ -79,7 +79,7 @@ def loaded(site: dict[str, object], env_password: str | None = None) -> LoadedCo
     )
 
 
-NEIGHBOURS = {"AP-1": ["AP-2", "AP-3"], "AP-2": ["AP-1"], "Ghost": ["AP-4"]}
+NEIGHBORS = {"AP-1": ["AP-2", "AP-3"], "AP-2": ["AP-1"], "Ghost": ["AP-4"]}
 
 
 def scan(orchestrator: ScanOrchestrator, cfg: LoadedConfig, snap: SiteSnapshot | None = None) -> SiteScan:
@@ -116,13 +116,13 @@ class FakeScanner:
 
 
 def test_scan_members_are_every_name_in_a_pair_in_configuration_order() -> None:
-    site = loaded({"ssh": {}, "neighbors": NEIGHBOURS}).config.sites["default"]
+    site = loaded({"ssh": {}, "neighbors": NEIGHBORS}).config.sites["default"]
     assert scan_members(site) == ("AP-1", "AP-2", "AP-3", "Ghost", "AP-4")
 
 
 @pytest.mark.security("T15")
 def test_targets_carry_alias_address_credentials_and_report_unknown_names() -> None:
-    cfg = loaded({"ssh": {"scan_attempts": 3, "scan_interface_toggle": True}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"scan_attempts": 3, "scan_interface_toggle": True}, "neighbors": NEIGHBORS})
     targets, unknown = build_targets(snapshot(), cfg.config.sites["default"], cfg)
     assert [t.ap_name for t in targets] == ["AP-1", "AP-2", "AP-3", "AP-4"] and unknown == ("Ghost",)
     first = targets[0]
@@ -130,14 +130,14 @@ def test_targets_carry_alias_address_credentials_and_report_unknown_names() -> N
     assert first.credentials.method is SshAuthMethod.PASSWORD and first.credentials.user == "fixture-ssh-user"
     assert first.credentials.password == Secret("pw") and first.scan_attempts == 3 and first.interface_toggle is True
     assert first.allow_public_address is False
-    public = loaded({"ssh": {"allow_public_ap_addresses": True}, "neighbors": NEIGHBOURS})
+    public = loaded({"ssh": {"allow_public_ap_addresses": True}, "neighbors": NEIGHBORS})
     assert build_targets(snapshot(), public.config.sites["default"], public)[0][0].allow_public_address is True
     assert str(first.address) == str(snapshot().access_points[0].ip)
     assert controller_origin(cfg.config.controller) == "https://unifi.example:8443"
 
 
 def test_controller_mode_needs_the_controller_to_offer_ssh_credentials() -> None:
-    cfg = loaded({"ssh": {}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {}, "neighbors": NEIGHBORS})
     site = cfg.config.sites["default"]
     assert site.ssh is not None
     for mgmt, message in [
@@ -170,7 +170,7 @@ def test_controller_mode_needs_the_controller_to_offer_ssh_credentials() -> None
         ssh_enabled=True, ssh_password_auth_enabled=None, ssh_user="u", ssh_password=Secret("p")
     )
     assert resolve_credentials(site.ssh, unknown_auth, cfg, "default").user == "u"
-    mismatch = loaded({"ssh": {"auth": "controller", "user": "other"}, "neighbors": NEIGHBOURS})
+    mismatch = loaded({"ssh": {"auth": "controller", "user": "other"}, "neighbors": NEIGHBORS})
     with pytest.raises(
         ConfigError, match=r"sites\.default\.ssh\.user: differs from the SSH user the controller manages"
     ):
@@ -178,18 +178,18 @@ def test_controller_mode_needs_the_controller_to_offer_ssh_credentials() -> None
 
 
 def test_password_key_and_agent_modes_resolve_from_the_configuration() -> None:
-    cfg = loaded({"ssh": {"auth": "password", "user": "admin", "password": "file-pw"}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"auth": "password", "user": "admin", "password": "file-pw"}, "neighbors": NEIGHBORS})
     creds = resolve_credentials(cfg.config.sites["default"].ssh, None, cfg, "default")  # type: ignore[arg-type]
     assert creds.method is SshAuthMethod.PASSWORD and creds.password == Secret("file-pw") and creds.user == "admin"
-    cfg = loaded({"ssh": {"auth": "password", "user": "admin"}, "neighbors": NEIGHBOURS}, env_password="env-pw")
+    cfg = loaded({"ssh": {"auth": "password", "user": "admin"}, "neighbors": NEIGHBORS}, env_password="env-pw")
     assert resolve_credentials(cfg.config.sites["default"].ssh, None, cfg, "default").password == Secret("env-pw")  # type: ignore[arg-type]
-    cfg = loaded({"ssh": {"auth": "password", "user": "admin"}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"auth": "password", "user": "admin"}, "neighbors": NEIGHBORS})
     with pytest.raises(ConfigError, match=r"sites\.default\.ssh\.password: missing"):
         resolve_credentials(cfg.config.sites["default"].ssh, None, cfg, "default")  # type: ignore[arg-type]
-    cfg = loaded({"ssh": {"auth": "key", "user": "admin", "key_file": "/home/u/.ssh/id"}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"auth": "key", "user": "admin", "key_file": "/home/u/.ssh/id"}, "neighbors": NEIGHBORS})
     creds = resolve_credentials(cfg.config.sites["default"].ssh, None, cfg, "default")  # type: ignore[arg-type]
     assert creds.method is SshAuthMethod.KEY_FILE and creds.key_file == "/home/u/.ssh/id" and creds.password is None
-    cfg = loaded({"ssh": {"auth": "key", "user": "admin"}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"auth": "key", "user": "admin"}, "neighbors": NEIGHBORS})
     assert resolve_credentials(cfg.config.sites["default"].ssh, None, cfg, "default").method is SshAuthMethod.AGENT  # type: ignore[arg-type]
 
 
@@ -201,7 +201,7 @@ def test_passes_are_round_robin_serial_and_failures_are_isolated_per_access_poin
         }
     )
     sleeps: list[float] = []
-    cfg = loaded({"ssh": {}, "scan_passes": 2, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {}, "scan_passes": 2, "neighbors": NEIGHBORS})
     result = scan(ScanOrchestrator(scanner, sleeps.append), cfg)
     assert [name for name, _, _ in scanner.calls] == ["AP-1", "AP-2", "AP-3", "AP-4"] * 2
     assert len({thread for _, _, thread in scanner.calls}) == 1 and sleeps == [1.0]
@@ -218,14 +218,14 @@ def test_passes_are_round_robin_serial_and_failures_are_isolated_per_access_poin
 
 def test_scan_concurrency_above_one_uses_a_pool_and_keeps_the_order_of_results() -> None:
     scanner = FakeScanner(delay_s=0.2)
-    cfg = loaded({"ssh": {"scan_concurrency": 4}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"scan_concurrency": 4}, "neighbors": NEIGHBORS})
     started = time.monotonic()
     result = scan(ScanOrchestrator(scanner, lambda s: None), cfg)
     elapsed = time.monotonic() - started
     assert [s.ap_name for s in result.scans] == ["AP-1", "AP-2", "AP-3", "AP-4"]
     assert len({thread for _, _, thread in scanner.calls}) > 1 and elapsed < 0.6
     serial = FakeScanner(delay_s=0.05)
-    cfg = loaded({"ssh": {}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {}, "neighbors": NEIGHBORS})
     started = time.monotonic()
     scan(ScanOrchestrator(serial, lambda s: None), cfg)
     assert time.monotonic() - started >= 0.2 and len({thread for _, _, thread in serial.calls}) == 1
@@ -255,7 +255,7 @@ class LoggingProgress:
 
 def test_progress_follows_each_access_point_on_the_serial_path_and_every_start_first_in_the_pool() -> None:
     names = ["AP-1", "AP-2", "AP-3", "AP-4"]
-    cfg = loaded({"ssh": {}, "scan_passes": 2, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {}, "scan_passes": 2, "neighbors": NEIGHBORS})
     site = cfg.config.sites["default"]
     targets, unknown = build_targets(snapshot(), site, cfg)
     serial: list[tuple[str, str, int]] = []
@@ -283,7 +283,7 @@ def test_errors_that_are_not_scan_errors_propagate() -> None:
         def scan(self, target: ScanTarget) -> ScanPass:
             raise RuntimeError("bug")
 
-    cfg = loaded({"ssh": {}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {}, "neighbors": NEIGHBORS})
     with pytest.raises(RuntimeError):
         scan(ScanOrchestrator(Broken(), lambda s: None), cfg)
 
@@ -302,12 +302,12 @@ def test_every_scan_error_maps_onto_a_failure_kind() -> None:
 
 def test_a_site_without_ssh_cannot_be_scanned() -> None:
     cfg = loaded({"neighbors": {"AP-1": [], "AP-2": []}})
-    with pytest.raises(ConfigError, match=r"sites\.default\.ssh: neighbour scans need an ssh section"):
+    with pytest.raises(ConfigError, match=r"sites\.default\.ssh: neighbor scans need an ssh section"):
         build_targets(snapshot(), cfg.config.sites["default"], cfg)
 
 
 @pytest.mark.parametrize("toggle", [True, False])
 def test_every_ap_scan_records_the_toggle_the_scan_ran_with(toggle: bool) -> None:
-    cfg = loaded({"ssh": {"scan_interface_toggle": toggle}, "neighbors": NEIGHBOURS})
+    cfg = loaded({"ssh": {"scan_interface_toggle": toggle}, "neighbors": NEIGHBORS})
     result = scan(ScanOrchestrator(FakeScanner(), lambda _: None), cfg)
     assert result.scans and {s.interface_toggle for s in result.scans} == {toggle}

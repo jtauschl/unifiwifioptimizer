@@ -8,7 +8,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 # C0/C1 controls, DEL, surrogates, private use, unassigned, format characters (incl. every bidi control),
 # and the line/paragraph separators that would break a table row.
 UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
-# The report's own line marks (check and recommendation status, finding severity, neighbour markers, the
+# The report's own line marks (check and recommendation status, finding severity, neighbor markers, the
 # UI-path arrow, the rule). An external string that opens a report line must not start with one of them, or
 # an access point named `→ AP settings → …` would read as the tool's own advice.
 REPORT_MARKS = frozenset("✓✗?-·!*°~→━")

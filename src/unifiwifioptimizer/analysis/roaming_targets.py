@@ -1,8 +1,8 @@
-"""Roaming Assistant (Handoff Suggestions) target per WLAN (docs/ALGORITHM.md §7).
+"""Handoff Suggestions (802.11v) target per WLAN (docs/ALGORITHM.md §7).
 
 The threshold is a WLAN-level setting on the controller, so it is aggregated over the access points that
 broadcast the WLAN: every broadcasting AP gets its own threshold from the weakest reading its SSID peers
-(configured neighbours that also broadcast the WLAN) took of it, and the WLAN's target is the minimum, held
+(configured neighbors that also broadcast the WLAN) took of it, and the WLAN's target is the minimum, held
 inside the range the controller accepts: the AP with the least coverage governs, and the others fire at a
 weaker downlink signal than their own value. An AP whose own value lies below the range fires at a stronger
 downlink signal than its own value, by the distance from that value to the lower limit.
@@ -13,7 +13,7 @@ and passes no threshold on.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from unifiwifioptimizer.analysis.neighbors import NeighbourMatrix, PeerReading
+from unifiwifioptimizer.analysis.neighbors import NeighborMatrix, PeerReading
 from unifiwifioptimizer.domain.analysis import ReadingSource, RoamingCap, RoamingThreshold, WlanRoamingStatus
 from unifiwifioptimizer.domain.models import AccessPoint, Band, SiteSnapshot, WlanConfig
 from unifiwifioptimizer.rf.constants import (
@@ -111,7 +111,7 @@ def _weakest(cells: tuple[PeerReading, ...], ssid_peers: set[str]) -> tuple[_Wea
 
 
 def roaming_target(
-    wlan: WlanConfig, snapshot: SiteSnapshot, matrix: NeighbourMatrix, corridor_5g: Corridor, rf: RfSettings
+    wlan: WlanConfig, snapshot: SiteSnapshot, matrix: NeighborMatrix, corridor_5g: Corridor, rf: RfSettings
 ) -> WlanRoamingTarget | None:
     """None for a WLAN without the controller field (older API; the compliance check reports that itself)."""
     if Band.GHZ_5 not in wlan.bands:
@@ -145,15 +145,15 @@ def roaming_target(
         if ap.offline:
             continue
         ssid_peers = {
-            p for p in matrix.neighbours.get(name, frozenset()) if p in broadcasting and not aps_by_name[p].offline
+            p for p in matrix.neighbors.get(name, frozenset()) if p in broadcasting and not aps_by_name[p].offline
         }
         if not ssid_peers:
-            incomplete.append(f"{name} has no configured neighbour broadcasting this WLAN")
+            incomplete.append(f"{name} has no configured neighbor broadcasting this WLAN")
             continue
         weakest, missing = _weakest(matrix.of(name, Band.GHZ_5), ssid_peers)
         if missing:
             for cell in missing:
-                incomplete.append(f"{name}: no reading of neighbour {cell.peer} ({cell.why.words})")
+                incomplete.append(f"{name}: no reading of neighbor {cell.peer} ({cell.why.words})")
             continue
         tx_eff = _tx_eff(ap)
         if weakest is None or tx_eff is None:
@@ -200,7 +200,7 @@ def roaming_target(
 
 
 def roaming_targets(
-    snapshot: SiteSnapshot, matrix: NeighbourMatrix, corridor_5g: Corridor, rf: RfSettings
+    snapshot: SiteSnapshot, matrix: NeighborMatrix, corridor_5g: Corridor, rf: RfSettings
 ) -> dict[str, WlanRoamingTarget]:
     """Targets by WLAN name for every WLAN the controller reports with the roaming-assistant field; a WLAN
     name shared by two WLANs keeps the first (the compliance engine reports the ambiguity)."""

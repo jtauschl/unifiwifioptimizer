@@ -1,7 +1,7 @@
 """TX power recommendation (docs/ALGORITHM.md §4).
 
-The coverage condition holds per neighbour pair, so the corridor is tested against the weakest
-configured neighbour's reading of this AP; a 1 dB change in transmit power moves that reading by 1 dB
+The coverage condition holds per neighbor pair, so the corridor is tested against the weakest
+configured neighbor's reading of this AP; a 1 dB change in transmit power moves that reading by 1 dB
 as long as the radio is below its effective maximum.
 """
 
@@ -67,14 +67,14 @@ def predict_reverse_rssi(heard_rssi: int, tx_eff_self: int, tx_eff_peer: int) ->
 
 
 def tx_shift(weakest_rssi: int, corridor: Corridor) -> int:
-    """Signed shift that moves the weakest neighbour's reading to the corridor centre."""
+    """Signed shift that moves the weakest neighbor's reading to the corridor center."""
     return corridor.center - weakest_rssi
 
 
 @dataclass(frozen=True, slots=True)
 class TxRecommendation:
     recommended: int
-    # Pre-clamp value; the caller projects per-neighbour RSSI from it to diagnose coverage gaps.
+    # Pre-clamp value; the caller projects per-neighbor RSSI from it to diagnose coverage gaps.
     uncapped: int
 
     @property
@@ -83,7 +83,7 @@ class TxRecommendation:
 
 
 def recommend_tx(current_tx: int, min_tx: int, max_tx: int, weakest_rssi: int, corridor: Corridor) -> TxRecommendation:
-    """Recommend a TX power from the weakest reading any configured neighbour took of this AP.
+    """Recommend a TX power from the weakest reading any configured neighbor took of this AP.
 
     Inside the corridor nothing changes. Otherwise the shift is applied and clamped to the effective
     radio range; a reduction that clamping has shrunk below HYSTERESIS_DOWN_DB is dropped.

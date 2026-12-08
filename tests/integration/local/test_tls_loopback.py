@@ -371,7 +371,7 @@ def test_dump_writer_writes_masked_models_and_unknown_counts(
     assert written.name == "s_default_settings.json" and document["label"] == "s/default/settings"
     assert document["models"]["mgmt"]["ssh_password"] == "***" and "fixture-ssh-password" not in written.read_text()
     counts = document["unknown_field_count"]["/proxy/network/api/s/default/rest/setting"]
-    # Only the four modelled setting records are counted, never the other 42 the controller sends.
+    # Only the four modeled setting records are counted, never the other 42 the controller sends.
     assert len(counts) == 4 and all(count >= 0 for count in counts.values())
     again = json.loads(dump.write("s/default/empty", result).read_text())
     assert again["unknown_field_count"] == {}

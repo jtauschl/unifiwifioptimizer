@@ -1,4 +1,4 @@
-"""The neighbour matrix: for every configured pair (A, B) and band, how strongly B heard A.
+"""The neighbor matrix: for every configured pair (A, B) and band, how strongly B heard A.
 
 `A→B` is the RSSI of A's beacons measured at B, the only direction A's transmit power moves. It is the
 median over B's successful passes of every reading of one of A's BSSIDs on A's current primary frequency
@@ -47,7 +47,7 @@ class PeerReading:
     samples: int
     reason: MissingReason | None
     # (A at B) - (B at A) - (tx_eff_A - tx_eff_B) when both directions were measured: the receivers' disagreement.
-    receiver_offset_db: int | None = None
+    receiver_diff_db: int | None = None
     # Why the reverse direction (peer at subject) has no reading, when it has none; a miss in both directions
     # is a verdict of its own (docs/ALGORITHM.md §4), a one-way miss is not.
     reverse_reason: MissingReason | None = None
@@ -83,10 +83,10 @@ class BandUsage:
     cac_active_in_every_pass: bool
 
 
-def symmetric_neighbours(neighbours: Mapping[str, Iterable[str]]) -> dict[str, frozenset[str]]:
+def symmetric_neighbors(neighbors: Mapping[str, Iterable[str]]) -> dict[str, frozenset[str]]:
     """The operator's adjacency as an undirected graph: a pair listed on one side counts for both."""
     pairs: dict[str, set[str]] = defaultdict(set)
-    for ap, peers in neighbours.items():
+    for ap, peers in neighbors.items():
         pairs.setdefault(ap, set())
         for peer in peers:
             pairs[ap].add(peer)
@@ -94,12 +94,12 @@ def symmetric_neighbours(neighbours: Mapping[str, Iterable[str]]) -> dict[str, f
     return {ap: frozenset(peers) for ap, peers in pairs.items()}
 
 
-def asymmetric_pairs(neighbours: Mapping[str, Iterable[str]]) -> tuple[tuple[str, str], ...]:
+def asymmetric_pairs(neighbors: Mapping[str, Iterable[str]]) -> tuple[tuple[str, str], ...]:
     """Pairs listed on one side only, (lister, unlisted peer), in configuration order."""
     out: list[tuple[str, str]] = []
-    for ap, peers in neighbours.items():
+    for ap, peers in neighbors.items():
         for peer in sorted(peers):
-            if ap not in neighbours.get(peer, ()):
+            if ap not in neighbors.get(peer, ()):
                 out.append((ap, peer))
     return tuple(out)
 
@@ -216,12 +216,12 @@ def missing_reason(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class NeighbourMatrix:
+class NeighborMatrix:
     """`cells[(ap_name, band)]` lists the subject's configured peers on that band in configuration order;
-    `neighbours` is the symmetrised adjacency the cells were built from."""
+    `neighbors` is the symmetrized adjacency the cells were built from."""
 
     cells: Mapping[tuple[str, Band], tuple[PeerReading, ...]]
-    neighbours: Mapping[str, frozenset[str]]
+    neighbors: Mapping[str, frozenset[str]]
 
     def of(self, ap_name: str, band: Band) -> tuple[PeerReading, ...]:
         return self.cells.get((ap_name, band), ())
@@ -242,14 +242,14 @@ def peers_on_band(peers: Iterable[str], aps_by_name: Mapping[str, AccessPoint], 
 def build_matrix(
     snapshot: SiteSnapshot,
     scan: SiteScan | None,
-    neighbours: Mapping[str, Iterable[str]],
+    neighbors: Mapping[str, Iterable[str]],
     scan_skipped: bool,
-) -> NeighbourMatrix:
+) -> NeighborMatrix:
     aps_by_name: dict[str, AccessPoint] = {}
     for ap in snapshot.access_points:
         aps_by_name.setdefault(ap.name, ap)
     bssids = snapshot.bssids
-    adjacency = symmetric_neighbours(neighbours)
+    adjacency = symmetric_neighbors(neighbors)
     usage: dict[tuple[str, Band], BandUsage] = {}
     for name, ap in aps_by_name.items():
         ap_scan = scan.scan_of(ap.mac) if scan is not None else None
@@ -282,7 +282,7 @@ def build_matrix(
                             source=ReadingSource.MEASURED,
                             samples=samples,
                             reason=None,
-                            receiver_offset_db=_receiver_offset(subject, peer, band, value, direct),
+                            receiver_diff_db=_receiver_diff(subject, peer, band, value, direct),
                         )
                     )
                     continue
@@ -307,7 +307,7 @@ def build_matrix(
                     )
                 )
             cells[(name, band)] = tuple(rows)
-    return NeighbourMatrix(cells=cells, neighbours=adjacency)
+    return NeighborMatrix(cells=cells, neighbors=adjacency)
 
 
 def _reciprocal(
@@ -326,7 +326,7 @@ def _reciprocal(
     return predict_reverse_rssi(reverse, tx_subject, tx_peer)
 
 
-def _receiver_offset(
+def _receiver_diff(
     subject: AccessPoint | None,
     peer: AccessPoint | None,
     band: Band,
@@ -342,9 +342,9 @@ def _receiver_offset(
     return forward - reverse - (tx_subject - tx_peer)
 
 
-def notable_receiver_offset(cell: PeerReading) -> bool:
+def notable_receiver_diff(cell: PeerReading) -> bool:
     """An offset the two receivers cannot both hide inside their own measurement tolerance."""
-    return cell.receiver_offset_db is not None and abs(cell.receiver_offset_db) >= RCPI_ACCURACY_DB
+    return cell.receiver_diff_db is not None and abs(cell.receiver_diff_db) >= RCPI_ACCURACY_DB
 
 
 def heard_graph_edges(

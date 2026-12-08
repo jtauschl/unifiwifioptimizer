@@ -42,7 +42,7 @@ def test_require_int_range_is_inclusive_of_both_ends(value: int) -> None:
     if value in allowed:
         assert require_int(value, "$", allowed) == value
     else:
-        with pytest.raises(SchemaError, match=r"outside -100\.\.-1"):
+        with pytest.raises(SchemaError, match="outside -100 to -1"):
             require_int(value, "$", allowed)
 
 
@@ -62,7 +62,7 @@ def test_require_bool_rejects_everything_but_booleans() -> None:
 
 
 @given(st.lists(octets, min_size=6, max_size=6), st.booleans())
-def test_require_mac_normalises_case(parts: list[int], upper: bool) -> None:
+def test_require_mac_normalizes_case(parts: list[int], upper: bool) -> None:
     text = ":".join(f"{p:02x}" for p in parts)
     assert require_mac(text.upper() if upper else text, "$") == text
 
@@ -195,9 +195,9 @@ def test_optional_range_and_float_checks_report_the_value() -> None:
     assert fields.opt_float("g", 0, 100) is None
     assert fields.opt_float("h", 0, 100) == 2.0
     assert fields.problems == [
-        FieldProblem("$.i", "outside 0..99"),
+        FieldProblem("$.i", "outside 0 to 99"),
         FieldProblem("$.f", "expected a finite number"),
-        FieldProblem("$.g", "outside 0..100"),
+        FieldProblem("$.g", "outside 0 to 100"),
     ]
     assert Fields({"h": 100.0, "b": True}, "$").opt_float("h", 0, 100) == 100.0
     bools = Fields({"b": True}, "$")
@@ -258,7 +258,7 @@ def test_opt_float_handles_huge_integers_without_overflow() -> None:
     fields = Fields({"huge": 10**400, "neg": -(10**400), "ok": 5}, "$")
     assert fields.opt_float("huge", 0, 100) is None and fields.opt_float("neg", 0, 100) is None
     assert fields.opt_float("ok", 0, 100) == 5.0
-    assert fields.problems == [FieldProblem("$.huge", "outside 0..100"), FieldProblem("$.neg", "outside 0..100")]
+    assert fields.problems == [FieldProblem("$.huge", "outside 0 to 100"), FieldProblem("$.neg", "outside 0 to 100")]
 
 
 def test_the_limit_table_matches_the_plan_literally() -> None:

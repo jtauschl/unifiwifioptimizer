@@ -14,7 +14,7 @@ DEFAULT_NOISE_FLOOR_DBM = -92
 DEFAULT_REQUIRED_SNR_DB = 25
 # 2.4 GHz only: the cell edge sits at this share of the AP-to-AP distance (the one-dimensional reading of
 # "about 20 % overlap"; two equal circles overlap ~8 % of one cell's area at this distance). 5 GHz uses
-# the two-AP rule instead, which puts the edge at the neighbouring AP itself.
+# the two-AP rule instead, which puts the edge at the neighboring AP itself.
 OVERLAP_DISTANCE_PERCENT = 60
 CORRIDOR_WIDTH_DB = 6
 # Minimum reduction once clamping at the radio minimum shrinks a shift; an integer reading outside a
@@ -67,13 +67,8 @@ DEFAULT_MIN_RSSI_OFFSET_DB = 5
 # primary-channel one; applying it to any overlap is a simplification.
 CCA_PREAMBLE_DETECT_DBM = -82
 # IEEE 802.11 RCPI measurement accuracy: +/- 5 dB at 95 % confidence (stated in every PHY's RCPI clause). A
-# receiver-offset estimate below this is within one receiver's own tolerance.
+# receiver-diff estimate below this is within one receiver's own tolerance.
 RCPI_ACCURACY_DB = 5
-
-
-def span(allowed: range) -> str:
-    """Human-readable inclusive bounds of a range, for validation messages."""
-    return f"{allowed.start}..{allowed.stop - 1}"
 
 
 DB_TUNABLE_RANGE = range(0, 31)

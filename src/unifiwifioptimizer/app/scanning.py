@@ -1,8 +1,8 @@
-"""Neighbour scans for one site: which access points, with which credentials, how many passes.
+"""Neighbor scans for one site: which access points, with which credentials, how many passes.
 
 Passes are round-robin over the access points (pass 1 on every access point, then pass 2, …) so the
 readings of one pass are close in time. Within a site the access points are scanned serially by default:
-an access point in an off-channel scan sends no beacons, and two neighbours scanning at the same moment
+an access point in an off-channel scan sends no beacons, and two neighbors scanning at the same moment
 systematically miss each other. Every `ScanError` is isolated to its access point and pass; anything
 else propagates.
 """
@@ -109,7 +109,7 @@ def resolve_credentials(
 
 
 def scan_members(site: SiteConfig) -> tuple[str, ...]:
-    """Every access point that takes part in a neighbour pair, by name, in configuration order."""
+    """Every access point that takes part in a neighbor pair, by name, in configuration order."""
     names: list[str] = []
     for ap, peers in site.neighbors.items():
         for name in (ap, *sorted(peers)):
@@ -123,7 +123,7 @@ def configured_access_points(
 ) -> tuple[dict[str, AccessPoint], tuple[str, ...]]:
     """The access point behind every configured name the controller knows, and the names it does not.
 
-    The neighbour matrix keys by name, so a configured name two controller devices share is a configuration
+    The neighbor matrix keys by name, so a configured name two controller devices share is a configuration
     error — raised before any scan, for scanning and controller-only sites alike."""
     by_name: dict[str, list[AccessPoint]] = {}
     for candidate in snapshot.access_points:
@@ -149,7 +149,7 @@ def build_targets(
     An access point the controller reports as disconnected is left out (nothing answers there; the analysis
     reports it as offline)."""
     if site.ssh is None:
-        raise ConfigError(f"sites.{site.id}.ssh", "neighbour scans need an ssh section")
+        raise ConfigError(f"sites.{site.id}.ssh", "neighbor scans need an ssh section")
     credentials = resolve_credentials(site.ssh, snapshot.mgmt, loaded, site.id)
     origin = controller_origin(loaded.config.controller)
     found, unknown = configured_access_points(snapshot, site)
@@ -229,7 +229,7 @@ class ScanOrchestrator:
         if progress is not None:
             for target in targets:
                 progress.scan_started(target.ap_name, index, passes)
-        # Opt-in only (`scan_concurrency` > 1): concurrent scans make neighbours miss each other's beacons.
+        # Opt-in only (`scan_concurrency` > 1): concurrent scans make neighbors miss each other's beacons.
         with ThreadPoolExecutor(max_workers=min(concurrency, len(targets))) as pool:
             for target, outcome in zip(targets, pool.map(self._scan_one, targets), strict=True):
                 if progress is not None:

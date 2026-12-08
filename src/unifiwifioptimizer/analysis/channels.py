@@ -1,8 +1,8 @@
 """Channel checks over the configured and the heard graph (docs/ALGORITHM.md §8/§9).
 
 The geometry in use always comes from the radio statistics (a radar move takes a fixed radio elsewhere).
-Overlap between configured neighbours and co-channel contention between any two own access points that
-hear each other at or above the CCA level are advisories; a layout that cannot be coloured with the
+Overlap between configured neighbors and co-channel contention between any two own access points that
+hear each other at or above the CCA level are advisories; a layout that cannot be colored with the
 channels available is one too. Under Channel AI an auto radio's layout is reported, not recommended: a
 Channel AI run would overwrite channel advice.
 """
@@ -16,7 +16,7 @@ from unifiwifioptimizer.analysis.neighbors import (
     EVALUATED_BANDS,
     heard_graph_edges,
     reduce_band_passes,
-    symmetric_neighbours,
+    symmetric_neighbors,
 )
 from unifiwifioptimizer.domain.models import AccessPoint, Band, ChannelAiSettings, SiteSnapshot
 from unifiwifioptimizer.domain.report import Finding, Severity
@@ -65,7 +65,7 @@ def geometry_of(ap: AccessPoint, band: Band) -> RadioGeometry | None:
 
 
 def _overlap(a: RadioGeometry, b: RadioGeometry) -> bool | None:
-    """None when the geometry cannot be judged (an unmodelled width or channel)."""
+    """None when the geometry cannot be judged (an unmodeled width or channel)."""
     try:
         return channels_overlap(
             a.band, a.channel, a.width_mhz, b.channel, b.width_mhz, a.extension_channel, b.extension_channel
@@ -128,7 +128,7 @@ def channel_blacklisted(band: Band, channel: int, width_mhz: int, ai: ChannelAiS
     return False
 
 
-def colour_count(band: Band, candidates: frozenset[int], width_mhz: int) -> int:
+def color_count(band: Band, candidates: frozenset[int], width_mhz: int) -> int:
     """How many mutually non-overlapping channels of `width_mhz` the candidate set offers."""
     if band is Band.GHZ_2:
         return len(CLEAN_2G_CHANNELS & candidates) if width_mhz == 20 else 1
@@ -157,7 +157,7 @@ def _free_hint(free: Sequence[int]) -> str:
 
 
 def _configured_overlap_text(channel: int, width_mhz: int, overlapping: Sequence[str], hint: str) -> str:
-    return f"channel {channel}/{width_mhz} MHz overlaps the configured neighbour(s) {listed(overlapping)}{hint}"
+    return f"channel {channel}/{width_mhz} MHz overlaps the configured neighbor(s) {listed(overlapping)}{hint}"
 
 
 def _heard_cochannel_text(heard_only: Sequence[str], hint: str) -> str:
@@ -174,10 +174,10 @@ def _reuse_infeasible_text(members: Sequence[str], supply: str, needed: int, rem
     )
 
 
-def _reuse_supply(band: Band, colours: int, width_mhz: int) -> str:
+def _reuse_supply(band: Band, colors: int, width_mhz: int) -> str:
     if band is Band.GHZ_2:
-        return f"only {colours} of the 1/6/11 channels {'is' if colours == 1 else 'are'} usable"
-    return f"the controller's Channel AI list offers {colours} {width_mhz} MHz block{'s' if colours != 1 else ''}"
+        return f"only {colors} of the 1/6/11 channels {'is' if colors == 1 else 'are'} usable"
+    return f"the controller's Channel AI list offers {colors} {width_mhz} MHz block{'s' if colors != 1 else ''}"
 
 
 def _reuse_remedy(band: Band) -> str:
@@ -212,14 +212,14 @@ class ChannelAnalysis:
     reuse_infeasible: Mapping[Band, tuple[frozenset[str], ...]]
 
 
-def analyse_channels(
+def analyze_channels(
     snapshot: SiteSnapshot,
     scan: SiteScan | None,
-    neighbours: Mapping[str, frozenset[str]],
+    neighbors: Mapping[str, frozenset[str]],
     channel_ai: ChannelAiSettings | None,
 ) -> ChannelAnalysis:
     aps = {ap.name: ap for ap in snapshot.access_points if not ap.offline}
-    adjacency_cfg = symmetric_neighbours(neighbours)
+    adjacency_cfg = symmetric_neighbors(neighbors)
     geometries: dict[tuple[str, Band], RadioGeometry] = {}
     for name, ap in aps.items():
         for band in EVALUATED_BANDS:
@@ -257,7 +257,7 @@ def analyse_channels(
             findings.append(
                 _finding(
                     Severity.INFO,
-                    "width_not_modelled",
+                    "width_not_modeled",
                     name,
                     band,
                     f"{geometry.width_mhz} MHz (Wi-Fi 7 punctured) is detected, its geometry not evaluated",
@@ -364,17 +364,17 @@ def analyse_channels(
             if len(component) < 2:
                 continue
             widest = max(geometries[(n, band)].width_mhz for n in component)
-            colours = colour_count(band, candidates, widest)
+            colors = color_count(band, candidates, widest)
             sub = {n: frozenset(p for p in adjacency[n] if p in component) for n in component}
-            if not channel_reuse_feasible(sub, colours):
+            if not channel_reuse_feasible(sub, colors):
                 infeasible[band].append(component)
                 members: list[str] = sorted(component)
-                needed = next(k for k in range(colours + 1, len(members) + 1) if channel_reuse_feasible(sub, k))
+                needed = next(k for k in range(colors + 1, len(members) + 1) if channel_reuse_feasible(sub, k))
                 findings.append(
                     _finding(
                         Severity.ADVISORY, "channel_reuse_infeasible", members[0], band,
                         _reuse_infeasible_text(
-                            members, _reuse_supply(band, colours, widest), needed, _reuse_remedy(band)
+                            members, _reuse_supply(band, colors, widest), needed, _reuse_remedy(band)
                         ),
                         members,
                     )

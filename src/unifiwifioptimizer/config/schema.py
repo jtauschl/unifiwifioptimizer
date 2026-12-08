@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from unifiwifioptimizer.config.loader import expand_user
 from unifiwifioptimizer.domain.errors import ConfigError
 from unifiwifioptimizer.domain.models import SITE_ID_RE, SSH_USER_RE
+from unifiwifioptimizer.domain.ranges import span
 from unifiwifioptimizer.domain.secrets import Secret
 from unifiwifioptimizer.rf.constants import (
     CLIENT_TX_RANGE,
@@ -65,7 +66,7 @@ RF_KEYS = frozenset(
 )  # fmt: skip
 MAX_SITES = 64
 MAX_WLANS_PER_SITE = 64
-MAX_NEIGHBOUR_ENTRIES = 256
+MAX_NEIGHBOR_ENTRIES = 256
 MAX_HOST_KEYS = 256
 # ITU-R P.1238 tabulates distance power loss coefficients up to the low forties, i.e. exponents below 5.
 MAX_PATH_LOSS_EXPONENT = 10
@@ -130,7 +131,7 @@ def _integer(mapping: Mapping[str, Value], path: str, key: str, allowed: range, 
     if isinstance(value, bool) or not isinstance(value, int):
         raise ConfigError(f"{path}.{key}", "expected an integer")
     if value not in allowed:
-        raise ConfigError(f"{path}.{key}", f"outside {allowed.start}..{allowed.stop - 1}")
+        raise ConfigError(f"{path}.{key}", f"outside {span(allowed)}")
     return value
 
 
@@ -236,7 +237,7 @@ def _controller(value: Value, env_api_key: str | None) -> ControllerConfig:
     if not api_key:
         raise ConfigError(f"{path}.api_key", "missing; set it in the file or in UNIFI_API_KEY")
     if not API_KEY_RE.fullmatch(api_key):
-        raise ConfigError(f"{path}.api_key", "must be 1..512 printable ASCII characters without spaces")
+        raise ConfigError(f"{path}.api_key", "must be 1 to 512 printable ASCII characters without spaces")
     ca_cert = _path(mapping, path, "ca_cert")
     fingerprint_text = _opt_text(mapping, path, "cert_fingerprint")
     if ca_cert is not None and fingerprint_text is not None:
@@ -345,8 +346,8 @@ def _environment(value: Value, path: str) -> PathLossModel:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SiteConfig:
-    """One site; `scans` is the single definition of "this site runs neighbour scans": at least one
-    neighbour pair is listed (the skeleton's empty lists are a template, not a scan)."""
+    """One site; `scans` is the single definition of "this site runs neighbor scans": at least one
+    neighbor pair is listed (the skeleton's empty lists are a template, not a scan)."""
 
     id: str
     ssh: SshConfig | None
@@ -374,27 +375,29 @@ def _site(site_id: str, value: Value) -> SiteConfig:
             raise ConfigError(f"{path}.wlans", f"more than {MAX_WLANS_PER_SITE} entries")
         for name, profile in wlan_map.items():
             if not name or len(name) > MAX_NAME_CHARS:
-                raise ConfigError(f"{path}.wlans", "WLAN names must be 1..128 characters")
+                raise ConfigError(f"{path}.wlans", "WLAN names must be 1 to 128 characters")
             if not isinstance(profile, str) or not 0 < len(profile) <= MAX_NAME_CHARS:
-                raise ConfigError(f"{path}.wlans.{_label(name)}", "expected a profile name of 1..128 characters")
+                raise ConfigError(f"{path}.wlans.{_label(name)}", "expected a profile name of 1 to 128 characters")
             wlans[name] = profile
     neighbors: dict[str, frozenset[str]] = {}
     raw_neighbors = mapping.get("neighbors")
     if raw_neighbors is not None:
         neighbor_map = _mapping(raw_neighbors, f"{path}.neighbors")
-        if len(neighbor_map) > MAX_NEIGHBOUR_ENTRIES:
-            raise ConfigError(f"{path}.neighbors", f"more than {MAX_NEIGHBOUR_ENTRIES} entries")
+        if len(neighbor_map) > MAX_NEIGHBOR_ENTRIES:
+            raise ConfigError(f"{path}.neighbors", f"more than {MAX_NEIGHBOR_ENTRIES} entries")
         for ap, peers in neighbor_map.items():
             if not ap or len(ap) > MAX_NAME_CHARS:
-                raise ConfigError(f"{path}.neighbors", "AP names must be 1..128 characters")
+                raise ConfigError(f"{path}.neighbors", "AP names must be 1 to 128 characters")
             if not isinstance(peers, list) or not all(
                 isinstance(peer, str) and 0 < len(peer) <= MAX_NAME_CHARS for peer in peers
             ):
-                raise ConfigError(f"{path}.neighbors.{_label(ap)}", "expected a list of AP names of 1..128 characters")
-            if len(peers) > MAX_NEIGHBOUR_ENTRIES:
-                raise ConfigError(f"{path}.neighbors.{_label(ap)}", f"more than {MAX_NEIGHBOUR_ENTRIES} peers")
+                raise ConfigError(
+                    f"{path}.neighbors.{_label(ap)}", "expected a list of AP names of 1 to 128 characters"
+                )
+            if len(peers) > MAX_NEIGHBOR_ENTRIES:
+                raise ConfigError(f"{path}.neighbors.{_label(ap)}", f"more than {MAX_NEIGHBOR_ENTRIES} peers")
             if ap in peers:
-                raise ConfigError(f"{path}.neighbors.{_label(ap)}", "an AP cannot be its own neighbour")
+                raise ConfigError(f"{path}.neighbors.{_label(ap)}", "an AP cannot be its own neighbor")
             neighbors[ap] = frozenset(peers)
     ssh = _ssh(mapping["ssh"], f"{path}.ssh") if mapping.get("ssh") is not None else None
     environment = mapping.get("environment")
@@ -407,7 +410,7 @@ def _site(site_id: str, value: Value) -> SiteConfig:
         neighbors=neighbors,
     )
     if site.scans and site.ssh is None:
-        raise ConfigError(f"{path}.ssh", "neighbour scans need an ssh section (`auth: controller` is the minimum)")
+        raise ConfigError(f"{path}.ssh", "neighbor scans need an ssh section (`auth: controller` is the minimum)")
     return site
 
 
