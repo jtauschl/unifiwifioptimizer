@@ -9,9 +9,8 @@ from unifiwifioptimizer.config.loader import parse_yaml, read_private_file
 from unifiwifioptimizer.config.locations import ConfigLocation, resolve_config_location
 from unifiwifioptimizer.config.schema import Config, SiteConfig, SshAuth
 from unifiwifioptimizer.domain.commands import PrintedCommands
-from unifiwifioptimizer.domain.errors import MAX_PATH_CHARS, ConfigError, ConfigNotFoundError
+from unifiwifioptimizer.domain.errors import ConfigError, ConfigNotFoundError
 from unifiwifioptimizer.domain.secrets import Secret
-from unifiwifioptimizer.report.safe_text import safe_text
 
 API_KEY_ENV = "UNIFI_API_KEY"
 # The variable's name, not a credential.
@@ -37,9 +36,7 @@ def load_config(explicit: Path | None, commands: PrintedCommands) -> LoadedConfi
     try:
         text = read_private_file(location.path)
     except ConfigNotFoundError as exc:
-        raise ConfigNotFoundError(
-            safe_text(exc.path, max_chars=MAX_PATH_CHARS), f"not found; {commands.init()} creates it"
-        ) from None
+        raise ConfigNotFoundError(exc.path, f"not found; {commands.init()} creates it") from None
     document = parse_yaml(text, str(location.path))
     config = Config.from_mapping(document, env_api_key=take_env_secret(API_KEY_ENV))
     env_password = take_env_secret(SSH_PASSWORD_ENV)

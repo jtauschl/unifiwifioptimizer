@@ -122,6 +122,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - Handoff Suggestions (802.11v) and Minimum RSSI defaults match Apple's published roaming triggers, reducing premature disconnects on iOS and macOS.
 - The Minimum RSSI recommendation sits a safety margin below the roaming trigger, not equal to it, preventing disconnect loops on 802.11v clients.
 - Coverage-gap warnings show for every neighbor below the target corridor, not only when TX power hit its hardware limit.
+- An error about a very long path keeps its diagnosis: the path is shortened in the middle and the reason stays whole.
 
 ### Changed
 - `run` prints the WLANs first, then each access point's radios, the RF notes and the limits of the data; `--details` prints the complete report.

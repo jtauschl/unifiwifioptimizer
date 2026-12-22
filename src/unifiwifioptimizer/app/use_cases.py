@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from unifiwifioptimizer.domain.errors import ConfigError
 from unifiwifioptimizer.domain.models import AccessPoint, FieldProblem, MgmtSettings, Site, UnparsableDevice, WlanConfig
 from unifiwifioptimizer.ports.controller import ControllerApi
+from unifiwifioptimizer.report.safe_text import bounded_repr
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -41,9 +42,9 @@ def resolve_site(api: ControllerApi, selector: str) -> Site:
     result = api.sites()
     matches = [s for s in result.items if selector in (s.id, s.hidden_id, s.description)]
     if not matches:
-        raise ConfigError("site", f"no site {selector!r} on this controller")
+        raise ConfigError("site", f"no site {bounded_repr(selector)} on this controller")
     if len(matches) > 1:
-        raise ConfigError("site", f"{selector!r} matches more than one site; use the site id")
+        raise ConfigError("site", f"{bounded_repr(selector)} matches more than one site; use the site id")
     return matches[0]
 
 

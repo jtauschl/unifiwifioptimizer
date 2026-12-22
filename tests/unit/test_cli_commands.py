@@ -31,6 +31,7 @@ from unifiwifioptimizer.domain.errors import (
     HostKeyMismatchError,
     HostKeyTrustError,
     HostKeyUnknownError,
+    LocatedError,
     ResponseTooLargeError,
     ScanError,
     SchemaError,
@@ -175,6 +176,7 @@ def test_legacy_location_is_announced_on_stderr(
 # being decided here (`test_every_domain_error_has_a_decided_exit_code`).
 EXIT_CODE_BY_ERROR: dict[type[UwoError], tuple[UwoError, ExitCode]] = {
     errors.UwoError: (UwoError("other"), ExitCode.UNEXPECTED_ERROR),
+    errors.LocatedError: (LocatedError("$.data", "bad"), ExitCode.UNEXPECTED_ERROR),
     errors.ConfigError: (ConfigError("controller.url", "bad"), ExitCode.CONFIG),
     errors.ConfigNotFoundError: (ConfigNotFoundError("config.yaml", "not found"), ExitCode.CONFIG),
     errors.ConfigTimeoutError: (ConfigTimeoutError("$", "too slow"), ExitCode.CONFIG),

@@ -1,7 +1,8 @@
 """Error hierarchy shared by every layer.
 
 Each subclass names one failure class; the command line decides the exit code. A message is written
-for the operator and never embeds secrets or raw external strings.
+for the operator and never embeds a secret; a path or a name that an external party chose reaches the terminal only
+through `report/safe_text.py`.
 """
 
 from unifiwifioptimizer.domain.fingerprints import format_fingerprint
@@ -12,29 +13,31 @@ class UwoError(Exception):
     """Base class for every error the tool raises on purpose."""
 
 
-class SchemaError(UwoError):
-    """Controller data violates the schema or a limit; `path` names the offending element."""
-
-    def __init__(self, path: str, message: str) -> None:
-        super().__init__(f"{path}: {message}")
-        self.path = path
-        self.detail = message
-
-
-# The most of an error text that the command line prints (`main` caps it there).
+# The most of a text of the tool's own that the command line prints in one piece.
 MAX_ERROR_CHARS = 2048
-# A path a printed line shows whole: a longer one is cut, or withheld from a command, so that the line keeps its
-# commands and the step beside them within `MAX_ERROR_CHARS`.
+# The most of an external path a printed line shows: a longer one is cut in the middle, or withheld from a command. The
+# `path` of a `LocatedError` is bounded apart from its detail, whose bound is `MAX_ERROR_CHARS`; a path inside a
+# sentence takes at most this much of it.
 MAX_PATH_CHARS = 300
 
 
-class ConfigError(UwoError):
-    """The user's configuration cannot be used; `path` names the offending key or file."""
+class LocatedError(UwoError):
+    """An error that names where it happened: `path` is the offending key, element or file, which an untrusted party
+    may have chosen, and `detail` is the tool's own diagnosis. The command line bounds the two apart so a long `path`
+    cannot displace `detail`; `str(error)` is the raw `path: detail`."""
 
     def __init__(self, path: str, message: str) -> None:
         super().__init__(f"{path}: {message}")
         self.path = path
         self.detail = message
+
+
+class SchemaError(LocatedError):
+    """Controller data violates the schema or a limit; `path` names the offending element."""
+
+
+class ConfigError(LocatedError):
+    """The user's configuration cannot be used; `path` names the offending key or file."""
 
 
 class ConfigNotFoundError(ConfigError):
@@ -72,13 +75,11 @@ class TlsPinMismatchError(TlsError):
         self.observed = observed
 
 
-class ControllerError(UwoError):
+class ControllerError(LocatedError):
     """The controller did not answer a request as expected; `status` is the HTTP status when there was one."""
 
     def __init__(self, path: str, message: str, status: int | None = None) -> None:
-        super().__init__(f"{path}: {message}")
-        self.path = path
-        self.detail = message
+        super().__init__(path, message)
         self.status = status
 
 

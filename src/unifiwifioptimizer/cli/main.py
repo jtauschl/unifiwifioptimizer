@@ -35,6 +35,7 @@ from unifiwifioptimizer.app.trust import (
     check_host_keys,
     trust_host_keys,
 )
+from unifiwifioptimizer.cli.error_line import error_line
 from unifiwifioptimizer.cli.exit_codes import SUBCOMMAND_EXITS, ExitCode, epilog
 from unifiwifioptimizer.cli.init_command import run_init
 from unifiwifioptimizer.cli.printed import printed_commands
@@ -48,7 +49,6 @@ from unifiwifioptimizer.config.schema import parse_controller_url
 from unifiwifioptimizer.domain.commands import PROGRAM, PrintedCommands
 from unifiwifioptimizer.domain.errors import (
     MAX_ERROR_CHARS,
-    MAX_PATH_CHARS,
     ConfigError,
     HostKeyTrustError,
     TlsError,
@@ -59,7 +59,7 @@ from unifiwifioptimizer.domain.fingerprints import format_fingerprint
 from unifiwifioptimizer.domain.scan import FAILURE_ADVICE, ScanFailureKind, TrustStepContext, failure_step
 from unifiwifioptimizer.report.color import colorize, wants_color
 from unifiwifioptimizer.report.json import render_json
-from unifiwifioptimizer.report.safe_text import safe_text
+from unifiwifioptimizer.report.safe_text import bounded_path, safe_text
 from unifiwifioptimizer.report.skeleton import render_skeleton
 from unifiwifioptimizer.report.text import render_overview, render_report, render_site, render_sites
 
@@ -190,7 +190,7 @@ def _known_hosts_path(args: argparse.Namespace, environ: Mapping[str, str]) -> P
     # quoted state directory or working directory is refused here and not as a missing tool at the first scan.
     text = option_text(path)
     if not is_quotable(text):
-        shown = safe_text(text, max_chars=MAX_PATH_CHARS)
+        shown = bounded_path(text)
         if args.known_hosts is None:
             raise ConfigError(
                 "known_hosts",
@@ -266,7 +266,7 @@ def _print_profiles(override: Path | None, location: ConfigLocation) -> ExitCode
     loaded = load_profiles(override, location)
     _print_lines(shipped_profiles_text())
     if loaded.override_path is not None and loaded.override_text is not None:
-        print(f"\n# --- overrides from {safe_text(str(loaded.override_path), max_chars=MAX_ERROR_CHARS)} ---")
+        print(f"\n# --- overrides from {bounded_path(str(loaded.override_path))} ---")
         _print_lines(loaded.override_text)
     return ExitCode.OK
 
@@ -286,7 +286,7 @@ def _init(args: argparse.Namespace) -> ExitCode:
             "the input of init ended before the setup was finished; run it in a terminal"
         ) from None
     print(
-        f"{PROGRAM}: wrote {safe_text(str(path), max_chars=MAX_PATH_CHARS)} (mode 0600); "
+        f"{PROGRAM}: wrote {bounded_path(str(path))} (mode 0600); "
         f"{_commands(args).config('<site-id>')} prints the skeleton of a site to "
         "append to it",
         file=sys.stderr,
@@ -335,12 +335,14 @@ def _trust_host_keys(args: argparse.Namespace) -> ExitCode:
 
 
 def _result_line(result: TrustResult) -> str:
-    """The step is the end of the line and a command in it must stay whole, so the cut falls on what comes before it:
-    the reason can name a file by its raw path."""
+    """The step is the end of the line and a command in it must stay whole, so the cut falls on what comes before it.
+    The access point's name, which the controller chose, has its own bound and takes at most `MAX_CHARS` of the line."""
     basis = f" ({result.basis})" if result.basis is not None else ""
     detail = f" {result.detail}" if result.detail else ""
     step = safe_text(f"; {result.next_step}" if result.next_step else "", max_chars=MAX_ERROR_CHARS)
-    return safe_text(f"{result.ap_name}: {result.outcome}{basis}{detail}", max_chars=MAX_ERROR_CHARS - len(step)) + step
+    name = safe_text(result.ap_name)
+    reason = f": {result.outcome}{basis}{detail}"
+    return name + safe_text(reason, max_chars=MAX_ERROR_CHARS - len(step) - len(name)) + step
 
 
 def _host_key_gate(
@@ -373,7 +375,8 @@ def _warn_legacy(loaded: LoadedConfig) -> None:
 def _warn_legacy_location(location: ConfigLocation) -> None:
     if location.legacy:
         print(
-            f"{PROGRAM}: reading the legacy configuration at {location.path}; move it to {default_config_path()} "
+            f"{PROGRAM}: reading the legacy configuration at {bounded_path(str(location.path))}; "
+            f"move it to {bounded_path(str(default_config_path()))} "
             "and keep it private (chmod 600) before you uninstall 0.4.x, whose uninstaller deletes the old directory "
             "(a profiles.yaml in the legacy directory is not read)",
             file=sys.stderr,
@@ -517,8 +520,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return int(HANDLERS[args.subcommand](args))
     except UwoError as exc:
-        # Error texts carry user and controller strings; the terminal gets them only through safe_text.
-        print(f"{PROGRAM}: error: {safe_text(str(exc), max_chars=MAX_ERROR_CHARS)}", file=sys.stderr)
+        print(error_line(exc), file=sys.stderr)
         return int(_exit_code_for(exc))
     except KeyboardInterrupt:
         print(f"{PROGRAM}: interrupted", file=sys.stderr)

@@ -3,7 +3,12 @@
 import re
 import unicodedata
 
+from unifiwifioptimizer.domain.errors import MAX_PATH_CHARS
+
 MAX_CHARS = 64
+# The longest file name on the supported file systems (`NAME_MAX`): a cut path keeps this much of its end, so the last
+# segment of a file path is never cut.
+NAME_MAX = 255
 _ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]")
 # C0/C1 controls, DEL, surrogates, private use, unassigned, format characters (incl. every bidi control),
 # and the line/paragraph separators that would break a table row.
@@ -14,14 +19,35 @@ UNSAFE_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
 REPORT_MARKS = frozenset("✓✗?-·!*°~→━")
 
 
+def _sanitized(value: str) -> str:
+    return "".join("�" if unicodedata.category(char) in UNSAFE_CATEGORIES else char for char in _ANSI_RE.sub("", value))
+
+
 def safe_text(value: str, max_chars: int = MAX_CHARS) -> str:
-    """`value` with escape sequences and every `UNSAFE_CATEGORIES` character turned into U+FFFD, truncated with an
-    ellipsis; the bidirectional overrides and isolates that could reorder what the reader sees are format
-    characters and fall under the replacement."""
-    text = "".join("�" if unicodedata.category(char) in UNSAFE_CATEGORIES else char for char in _ANSI_RE.sub("", value))
+    """`value` with the ANSI escape sequences removed and every `UNSAFE_CATEGORIES` character turned into U+FFFD,
+    truncated with an ellipsis; the bidirectional overrides and isolates that could reorder what the reader sees are
+    format characters and fall under the replacement."""
+    text = _sanitized(value)
     if len(text) > max_chars:
         return text[: max_chars - 1] + "…"
     return text
+
+
+def bounded_path(value: str) -> str:
+    """`value` sanitized like `safe_text` and, when longer than `MAX_PATH_CHARS`, cut in the middle: the first
+    `MAX_PATH_CHARS - 1 - NAME_MAX` characters, an ellipsis and the last `NAME_MAX`. The end of a path is the part that
+    tells files and keys apart (a file name, the deepest key), the start names the root (the element of a response),
+    so both stay."""
+    text = _sanitized(value)
+    if len(text) <= MAX_PATH_CHARS:
+        return text
+    return text[: MAX_PATH_CHARS - 1 - NAME_MAX] + "…" + text[-NAME_MAX:]
+
+
+def bounded_repr(value: str, max_chars: int = MAX_CHARS) -> str:
+    """`value` as the person typed it, quoted and escaped by `repr`, then bounded like `safe_text`: the bound applies
+    after the escaping, which can expand the text, and the two quotes do not count against it."""
+    return safe_text(repr(value), max_chars + 2)
 
 
 # Characters that are not format characters but show nothing of their own, or nothing that could hide a

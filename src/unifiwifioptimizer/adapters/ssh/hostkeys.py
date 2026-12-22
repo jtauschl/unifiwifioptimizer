@@ -30,6 +30,7 @@ from unifiwifioptimizer.domain.hostkeys import (
     TrustRefusalKind,
     key_fingerprints,
 )
+from unifiwifioptimizer.report.safe_text import bounded_path
 
 APP_DIR = "unifiwifioptimizer"
 KNOWN_HOSTS_NAME = "known_hosts"
@@ -105,6 +106,12 @@ def parse_known_hosts(text: str, path: str) -> tuple[KnownHostEntry, ...]:
     return tuple(entries)
 
 
+def _shown(path: PurePath) -> str:
+    """A store path as a message names it: sanitized, and cut in the middle where it is long, so that it never displaces
+    the diagnosis around it."""
+    return bounded_path(str(path))
+
+
 def _check_owner(st: os.stat_result, what: str, forbidden_bits: int) -> None:
     if st.st_uid != os.getuid():
         raise ConfigError("known_hosts", f"{what} is not owned by the current user")
@@ -136,7 +143,7 @@ class KnownHostsStore:
 
     def __init__(self, path: Path) -> None:
         if path.name in {"", ".."}:
-            raise ConfigError("known_hosts", f"{path} names no file; give the path of the store file")
+            raise ConfigError("known_hosts", f"{_shown(path)} names no file; give the path of the store file")
         self._path = path
 
     @property
@@ -180,13 +187,15 @@ class KnownHostsStore:
         except OSError:
             return  # absent, or a state the read names itself
         if not stat.S_ISREG(st.st_mode):
-            raise ConfigError("known_hosts", f"{self._path} is not a regular file")
+            raise ConfigError("known_hosts", f"{_shown(self._path)} is not a regular file")
 
     def _open_directory(self) -> int:
         try:
             dir_fd = os.open(self._path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         except OSError as exc:
-            raise ConfigError("known_hosts", f"cannot open directory {self._path.parent} ({exc.strerror})") from None
+            raise ConfigError(
+                "known_hosts", f"cannot open directory {_shown(self._path.parent)} ({exc.strerror})"
+            ) from None
         try:
             _check_owner(os.fstat(dir_fd), "the known_hosts directory", 0o022)
         except ConfigError:
@@ -200,14 +209,14 @@ class KnownHostsStore:
         except FileNotFoundError:
             return ()
         except OSError as exc:
-            raise ConfigError("known_hosts", f"cannot open {self._path} ({exc.strerror})") from None
+            raise ConfigError("known_hosts", f"cannot open {_shown(self._path)} ({exc.strerror})") from None
         try:
             st = os.fstat(fd)
             if not stat.S_ISREG(st.st_mode):
-                raise ConfigError("known_hosts", f"{self._path} is not a regular file")
+                raise ConfigError("known_hosts", f"{_shown(self._path)} is not a regular file")
             _check_owner(st, "the known_hosts file", 0o077)
             if st.st_size > MAX_STORE_BYTES:
-                raise ConfigError("known_hosts", f"{self._path} is larger than {MAX_STORE_BYTES} bytes")
+                raise ConfigError("known_hosts", f"{_shown(self._path)} is larger than {MAX_STORE_BYTES} bytes")
             with os.fdopen(fd, "rb") as handle:
                 fd = -1
                 data = handle.read(MAX_STORE_BYTES + 1)
@@ -217,7 +226,7 @@ class KnownHostsStore:
         try:
             text = data.decode("ascii")
         except UnicodeDecodeError:
-            raise ConfigError("known_hosts", f"{self._path} is not ASCII") from None
+            raise ConfigError("known_hosts", f"{_shown(self._path)} is not ASCII") from None
         return parse_known_hosts(text, str(self._path))
 
 
@@ -258,7 +267,7 @@ class KnownHostsWriter(KnownHostsStore):
             if len(held) > 1:
                 raise HostKeyTrustError(
                     TrustRefusalKind.SEVERAL_STORED_LINES,
-                    f"{len(held)} entries are stored for alias {entry.alias} in {self._path}",
+                    f"{len(held)} entries are stored for alias {entry.alias} in {_shown(self._path)}",
                 )
             if held[0] != expected_old:
                 raise HostKeyTrustError(
@@ -272,7 +281,9 @@ class KnownHostsWriter(KnownHostsStore):
         try:
             self._path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         except OSError as exc:
-            raise ConfigError("known_hosts", f"cannot create directory {self._path.parent} ({exc.strerror})") from None
+            raise ConfigError(
+                "known_hosts", f"cannot create directory {_shown(self._path.parent)} ({exc.strerror})"
+            ) from None
         dir_fd = self._open_directory()
         try:
             self._refuse_a_target_that_is_no_file(dir_fd=dir_fd)
@@ -297,12 +308,12 @@ class KnownHostsWriter(KnownHostsStore):
                 fd = os.open(LOCK_NAME, os.O_RDWR | os.O_NOFOLLOW, dir_fd=dir_fd)
         except OSError as exc:
             raise ConfigError(
-                "known_hosts", f"cannot open lock {self._path.parent / LOCK_NAME} ({exc.strerror})"
+                "known_hosts", f"cannot open lock {_shown(self._path.parent / LOCK_NAME)} ({exc.strerror})"
             ) from None
         try:
             st = os.fstat(fd)
             if not stat.S_ISREG(st.st_mode):
-                raise ConfigError("known_hosts", f"{self._path.parent / LOCK_NAME} is not a regular file")
+                raise ConfigError("known_hosts", f"{_shown(self._path.parent / LOCK_NAME)} is not a regular file")
             _check_owner(st, "the known_hosts lock", 0o077)
         except ConfigError:
             os.close(fd)

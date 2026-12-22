@@ -30,6 +30,7 @@ from unifiwifioptimizer.ports.clock import Clock
 from unifiwifioptimizer.ports.controller import ControllerApi
 from unifiwifioptimizer.ports.progress import Progress
 from unifiwifioptimizer.ports.scanner import Scanner
+from unifiwifioptimizer.report.safe_text import bounded_repr
 
 Sleep = Callable[[float], None]
 ScannerFactory = Callable[[], Scanner]
@@ -93,7 +94,7 @@ def select_sites(loaded: LoadedConfig, selectors: Sequence[str] | None, commands
     chosen: list[SiteConfig] = []
     for selector in selectors:
         if selector not in configured:
-            raise ConfigError("sites", f"{selector!r} is not a configured site id")
+            raise ConfigError("sites", f"{bounded_repr(selector)} is not a configured site id")
         if configured[selector] not in chosen:
             chosen.append(configured[selector])
     return chosen

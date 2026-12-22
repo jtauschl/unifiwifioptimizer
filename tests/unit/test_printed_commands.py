@@ -14,13 +14,11 @@ from unifiwifioptimizer.app.trust import TrustOutcome, TrustResult, trust_step
 from unifiwifioptimizer.cli import main as cli
 from unifiwifioptimizer.cli.main import build_parser
 from unifiwifioptimizer.cli.printed import printed_commands
-from unifiwifioptimizer.config.load import load_config
 from unifiwifioptimizer.domain.analysis import PartialReason
 from unifiwifioptimizer.domain.commands import PROGRAM, PrintedCommands
-from unifiwifioptimizer.domain.errors import MAX_ERROR_CHARS, MAX_PATH_CHARS, ConfigError, ConfigNotFoundError
+from unifiwifioptimizer.domain.errors import MAX_ERROR_CHARS, MAX_PATH_CHARS, ConfigError
 from unifiwifioptimizer.domain.hostkeys import TrustRefusalKind
 from unifiwifioptimizer.domain.scan import ScanFailureKind
-from unifiwifioptimizer.report.safe_text import safe_text
 
 CONFIG = "/etc/uwo/home.yaml"
 STORE = "/var/lib/uwo/known_hosts"
@@ -226,17 +224,6 @@ def test_a_result_line_cuts_the_reason_and_never_the_command_beside_it() -> None
         )
         line = cli._result_line(result)
         assert line.endswith(f"; {step}") and len(line) <= MAX_ERROR_CHARS
-
-
-def test_the_missing_configuration_error_keeps_its_command_whole_whatever_the_path() -> None:
-    for length in (MAX_PATH_CHARS, 1900, 4000):
-        named = Path("/uwo-absent/" + "d" * length)
-        commands = given(config_file=str(named))
-        with pytest.raises(ConfigNotFoundError) as raised:
-            load_config(named, commands)
-        text = f"{PROGRAM}: error: {raised.value}"
-        assert text.endswith(f"not found; {commands.init()} creates it") and len(text) <= MAX_ERROR_CHARS
-        assert text == safe_text(text, max_chars=MAX_ERROR_CHARS)
 
 
 SHELLS = [shell for shell in ("sh", "bash", "dash") if shutil.which(shell)]

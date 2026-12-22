@@ -15,6 +15,7 @@ from typing import Any
 from unifiwifioptimizer.domain.errors import ConfigError
 from unifiwifioptimizer.domain.plain import MASK, SecretPolicy, plain
 from unifiwifioptimizer.domain.secrets import is_secret_key
+from unifiwifioptimizer.report.safe_text import bounded_path
 
 
 def redact(value: Any) -> Any:
@@ -55,7 +56,9 @@ class DumpWriter:
             # the file relative to that descriptor, so nothing can be swapped in between.
             dir_fd = os.open(self._directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         except OSError as exc:
-            raise ConfigError("--dump-api", f"cannot open directory {self._directory} ({exc.strerror})") from None
+            raise ConfigError(
+                "--dump-api", f"cannot open directory {bounded_path(str(self._directory))} ({exc.strerror})"
+            ) from None
         try:
             st = os.fstat(dir_fd)
             if st.st_uid != os.getuid():
@@ -65,7 +68,7 @@ class DumpWriter:
             try:
                 fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
             except OSError as exc:
-                raise ConfigError("--dump-api", f"cannot write {target} ({exc.strerror})") from None
+                raise ConfigError("--dump-api", f"cannot write {bounded_path(str(target))} ({exc.strerror})") from None
         finally:
             os.close(dir_fd)
         try:
@@ -73,7 +76,7 @@ class DumpWriter:
             os.fchmod(fd, 0o600)
         except OSError as exc:
             os.close(fd)
-            raise ConfigError("--dump-api", f"cannot write {target} ({exc.strerror})") from None
+            raise ConfigError("--dump-api", f"cannot write {bounded_path(str(target))} ({exc.strerror})") from None
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(document, handle, indent=2, sort_keys=True)
             handle.write("\n")

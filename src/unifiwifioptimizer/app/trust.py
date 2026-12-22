@@ -45,6 +45,7 @@ from unifiwifioptimizer.domain.hostkeys import (
 from unifiwifioptimizer.domain.models import AccessPoint, Mac
 from unifiwifioptimizer.domain.scan import ScanTarget, ap_said
 from unifiwifioptimizer.ports.controller import ControllerApi
+from unifiwifioptimizer.report.safe_text import bounded_path
 
 Address = IPv4Address | IPv6Address
 # (address, port, key type or None for the types of the full scan)
@@ -280,7 +281,7 @@ def plan_trust(
     if len(stored) > 1:
         return Refused(
             TrustRefusalKind.SEVERAL_STORED_LINES,
-            f"several entries are stored for this access point (alias {stored[0].alias}) in {store}",
+            f"several entries are stored for this access point (alias {stored[0].alias}) in {bounded_path(str(store))}",
             basis,
         )
     if not offered:
