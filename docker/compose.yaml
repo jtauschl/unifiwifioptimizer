@@ -1,5 +1,6 @@
 # Local integration-test harness for `./dev test-integration`. Every base image is pinned by digest
-# (tests/integration/test_harness.py asserts it for images and for the FROM lines of built images).
+# (tests/integration/test_harness.py asserts it for images and for the FROM lines of built images, and that every
+# exact package pin of the `ap` image still resolves against the live Alpine index).
 #
 #   ap     — what an access point looks like to the tool: dropbear on 22 (the real AP server), an OpenSSH
 #            server on 2222 (the other common server), busybox tools, stubbed `iw`/`ifconfig`, and the

@@ -1,5 +1,6 @@
 """The Docker harness as pytest fixtures: compose up once per session, the published ports, a stub control."""
 
+import shlex
 import subprocess
 import time
 from collections.abc import Iterator
@@ -13,18 +14,40 @@ COMPOSE_FILE = Path(__file__).resolve().parents[3] / "docker" / "compose.yaml"
 SCAN_USER = "scanuser"
 SCAN_PASSWORD = "scan-pass"
 LOOPBACK = IPv4Address("127.0.0.1")
+LOG_TAIL_CHARS = 4000
+
+
+class ComposeError(RuntimeError):
+    """A `docker compose` call that was asked to succeed did not; the message carries what the call printed."""
+
+
+def failure_text(completed: subprocess.CompletedProcess[bytes]) -> str:
+    """The argv, the exit status and both streams, each decoded and cut to its last `LOG_TAIL_CHARS` characters.
+    A failed build prints the output of the failing step on stdout and only a summary on stderr, so neither
+    stream alone names the cause; the end of a log is where the failing step is."""
+    command = shlex.join(str(part) for part in completed.args)
+    lines = [f"{command} exited with status {completed.returncode}"]
+    for label, data in (("stdout", completed.stdout), ("stderr", completed.stderr)):
+        text = data.decode(errors="replace").strip()
+        if len(text) > LOG_TAIL_CHARS:
+            text = "[cut]\n" + text[-LOG_TAIL_CHARS:]
+        lines.append(f"--- {label} ---\n{text or '(empty)'}")
+    return "\n".join(lines)
 
 
 def compose(
     *args: str, check: bool = True, stdin: bytes | None = None, timeout: float = 120
 ) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
+    completed = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE_FILE), *args],
         capture_output=True,
         input=stdin,
-        check=check,
+        check=False,
         timeout=timeout,
     )
+    if check and completed.returncode != 0:
+        raise ComposeError(failure_text(completed))
+    return completed
 
 
 def published_port(service: str, container_port: int) -> int:
