@@ -107,7 +107,7 @@ def segments_of(body: str) -> list[list[str]]:
     return [segment for segment in segments if segment]
 
 
-EXPECTED_BLOCKS = {"sites": 1, "site": 1, "skeleton": 1, "config": 1, "no-scan": 2, "golden": 5, "overview": 1}
+EXPECTED_BLOCKS = {"sites": 1, "site": 1, "skeleton": 1, "config": 1, "no-scan": 2, "golden": 6, "overview": 1}
 
 
 def test_every_output_block_of_the_walkthrough_carries_a_known_marker_and_is_checked() -> None:

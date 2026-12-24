@@ -9,7 +9,6 @@ analyzed. The outcome per site is typed; the command line maps it onto exit code
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 
 from unifiwifioptimizer.analysis.inputs import SiteAnalysisInput
 from unifiwifioptimizer.analysis.site_analyzer import analyze_site
@@ -25,6 +24,7 @@ from unifiwifioptimizer.domain.errors import ConfigError
 from unifiwifioptimizer.domain.models import Site, SiteSnapshot
 from unifiwifioptimizer.domain.profile import ProfileSet
 from unifiwifioptimizer.domain.report import SiteReport
+from unifiwifioptimizer.domain.run_status import RunVerdict, SiteStatus
 from unifiwifioptimizer.domain.scan import NoScanConfigured, ScanFailureKind, ScanInput, ScanSkipped, ScanTarget
 from unifiwifioptimizer.ports.clock import Clock
 from unifiwifioptimizer.ports.controller import ControllerApi
@@ -36,14 +36,6 @@ Sleep = Callable[[float], None]
 ScannerFactory = Callable[[], Scanner]
 EnvironmentCheck = Callable[[], object]
 HostKeyGate = Callable[[Sequence[TrustSubject]], None]
-
-
-class RunVerdict(StrEnum):
-    """What the run as a whole came to; the command line turns it into the exit code."""
-
-    OK = "ok"
-    PARTIAL = "partial"
-    NO_VERIFIABLE_AP = "no_verifiable_ap"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -82,6 +74,28 @@ class RunResult:
         if any(o.partial_reasons for o in self.outcomes):
             return RunVerdict.PARTIAL
         return RunVerdict.OK
+
+    @property
+    def statuses(self) -> tuple[SiteStatus, ...]:
+        """Each site's part in the verdict, in the order of `outcomes`."""
+        verdict = self.verdict
+        if verdict is RunVerdict.NO_VERIFIABLE_AP:
+            causing = tuple(o.site_id for o in self.outcomes if o.no_verifiable_ap)
+        elif verdict is RunVerdict.PARTIAL:
+            causing = tuple(o.site_id for o in self.outcomes if o.partial_reasons)
+        else:
+            causing = ()
+        return tuple(
+            SiteStatus(
+                site_id=o.site_id,
+                verdict=verdict,
+                causing_sites=causing,
+                partial_reasons=o.partial_reasons,
+                no_verifiable_ap=o.no_verifiable_ap,
+                host_key_failures=o.host_key_failures,
+            )
+            for o in self.outcomes
+        )
 
 
 def select_sites(loaded: LoadedConfig, selectors: Sequence[str] | None, commands: PrintedCommands) -> list[SiteConfig]:

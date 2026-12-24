@@ -26,7 +26,7 @@ from unifiwifioptimizer.adapters.unifi.client import UnifiClient
 from unifiwifioptimizer.adapters.unifi.dump import DumpWriter
 from unifiwifioptimizer.adapters.unifi.tls import TlsPolicy, observe_fingerprint
 from unifiwifioptimizer.app import use_cases
-from unifiwifioptimizer.app.run import RunResult, RunVerdict, run_analysis
+from unifiwifioptimizer.app.run import RunResult, run_analysis
 from unifiwifioptimizer.app.trust import (
     TrustOutcome,
     TrustPolicy,
@@ -56,8 +56,10 @@ from unifiwifioptimizer.domain.errors import (
     UwoError,
 )
 from unifiwifioptimizer.domain.fingerprints import format_fingerprint
-from unifiwifioptimizer.domain.scan import FAILURE_ADVICE, ScanFailureKind, TrustStepContext, failure_step
+from unifiwifioptimizer.domain.run_status import RunVerdict
+from unifiwifioptimizer.domain.scan import TrustStepContext
 from unifiwifioptimizer.report.color import colorize, wants_color
+from unifiwifioptimizer.report.exit_note import host_key_sentence
 from unifiwifioptimizer.report.json import render_json
 from unifiwifioptimizer.report.safe_text import bounded_path, safe_text
 from unifiwifioptimizer.report.skeleton import render_skeleton
@@ -423,29 +425,29 @@ def _run(args: argparse.Namespace) -> ExitCode:
     if dump is not None:
         for report in result.reports:
             dump.write(f"s/{report.site_id}/run", report)
+    code = exit_code_for_run(result)
     if args.json:
         print(render_json(result.reports), end="")
     else:
         paint = colorize if wants_color(sys.stdout, environ) else str
         steps = TrustStepContext(gate_ran=result.host_key_gate_ran, commands=commands)
-        for report in result.reports:
-            text = render_report(report, steps=steps) if args.details else render_overview(report, steps=steps)
-            print(paint(text), end="")
-    for line in exit_lines(result, commands):
+        render = render_report if args.details else render_overview
+        for report, status in zip(result.reports, result.statuses, strict=True):
+            print(paint(render(report, steps=steps, status=status, exit_code=int(code))), end="")
+    for line in exit_lines(result, commands, code):
         print(line, file=sys.stderr)
-    return exit_code_for_run(result)
+    return code
 
 
-def exit_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
-    """The run's exit code, said in words: one line per site that causes it. A site that is only partial gets no line
-    in a run that exits 5, since the process does not return 6."""
-    verdict = result.verdict
-    if verdict is RunVerdict.NO_VERIFIABLE_AP:
-        return _host_key_lines(result, commands)
-    if verdict is RunVerdict.PARTIAL:
+def exit_lines(result: RunResult, commands: PrintedCommands, code: ExitCode) -> list[str]:
+    """The run's exit code `code`, said in words: one line per site that causes it. A site that is only partial gets
+    no line in a run that exits 5, since the process does not return 6."""
+    if code is ExitCode.HOST_KEY:
+        return _host_key_lines(result, commands, code)
+    if code is ExitCode.PARTIAL:
         return [
             safe_text(
-                f"{PROGRAM}: exit {int(ExitCode.PARTIAL)}: site {outcome.site_id}: partial result "
+                f"{PROGRAM}: exit {int(code)}: site {outcome.site_id}: partial result "
                 f"({', '.join(reason.words for reason in outcome.partial_reasons)})",
                 max_chars=MAX_ERROR_CHARS,
             )
@@ -455,25 +457,18 @@ def exit_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
     return []
 
 
-def _host_key_lines(result: RunResult, commands: PrintedCommands) -> list[str]:
+def _host_key_lines(result: RunResult, commands: PrintedCommands, code: ExitCode) -> list[str]:
     """Exit 5: per site that had no verifiable access point, the host-key failures with their steps."""
     context = TrustStepContext(gate_ran=result.host_key_gate_ran, commands=commands)
-    lines: list[str] = []
-    for outcome in result.outcomes:
-        if not outcome.no_verifiable_ap:
-            continue
-        parts: list[str] = []
-        for kind in ScanFailureKind:
-            count = outcome.host_key_failures.get(kind)
-            if not count:
-                continue
-            step = failure_step(kind, outcome.site_id, context)
-            noun = "access point" if count == 1 else "access points"
-            lead = f"{count} {noun} with" if not parts else f"{count} with"
-            parts.append(f"{lead} {FAILURE_ADVICE[kind].words} ({step})")
-        text = f"{PROGRAM}: exit {int(ExitCode.HOST_KEY)}: site {outcome.site_id}: {', '.join(parts)}"
-        lines.append(safe_text(text, max_chars=MAX_ERROR_CHARS))
-    return lines
+    return [
+        safe_text(
+            f"{PROGRAM}: exit {int(code)}: site {outcome.site_id}: "
+            f"{host_key_sentence(outcome.site_id, outcome.host_key_failures, context)}",
+            max_chars=MAX_ERROR_CHARS,
+        )
+        for outcome in result.outcomes
+        if outcome.no_verifiable_ap
+    ]
 
 
 def _can_ask_host_keys(args: argparse.Namespace) -> bool:

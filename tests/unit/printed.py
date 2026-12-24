@@ -4,10 +4,32 @@ from pathlib import Path
 
 from unifiwifioptimizer.cli.printed import printed_commands
 from unifiwifioptimizer.domain.commands import PrintedCommands
+from unifiwifioptimizer.domain.report import SiteReport
+from unifiwifioptimizer.domain.run_status import RunVerdict, SiteStatus
 from unifiwifioptimizer.domain.scan import TrustStepContext
 
 PLAIN = PrintedCommands(config_option="", store_option="", withheld=())
 PLAIN_STEPS = TrustStepContext(gate_ran=False, commands=PLAIN)
+PLAIN_STATUS = SiteStatus(
+    site_id="default",
+    verdict=RunVerdict.OK,
+    causing_sites=(),
+    partial_reasons=(),
+    no_verifiable_ap=False,
+    host_key_failures={},
+)
+
+
+def partial_status(report: SiteReport) -> SiteStatus:
+    """The status of a run whose only site is `report`, which has a partial reason."""
+    return SiteStatus(
+        site_id=report.site_id,
+        verdict=RunVerdict.PARTIAL,
+        causing_sites=(report.site_id,),
+        partial_reasons=report.partial_reasons,
+        no_verifiable_ap=False,
+        host_key_failures={},
+    )
 
 
 def given(*, config_file: str | None = None, known_hosts: str | None = None) -> PrintedCommands:

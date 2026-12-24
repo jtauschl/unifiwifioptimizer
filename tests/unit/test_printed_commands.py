@@ -197,7 +197,7 @@ def worst_exit_5_line(quoted_length: int) -> tuple[str, PrintedCommands]:
         withheld=(),
     )
     result = RunResult(reports=(), outcomes=(outcome("s" * 64, count=9999),), host_key_gate_ran=True)
-    (line,) = cli.exit_lines(result, commands)
+    (line,) = cli.exit_lines(result, commands, cli.exit_code_for_run(result))
     return line, commands
 
 

@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from tests.unit.analysis.builders import golden_input
-from tests.unit.printed import PLAIN_STEPS
+from tests.unit.printed import PLAIN_STATUS, PLAIN_STEPS
 from unifiwifioptimizer.analysis.site_analyzer import analyze_site
 from unifiwifioptimizer.report import text
 from unifiwifioptimizer.report.text import (
@@ -24,7 +24,6 @@ from unifiwifioptimizer.report.text import (
 
 REPORT = analyze_site(golden_input())
 LEGEND_LINE_CELLS = 80
-REPORT_LINE_CELLS = 100
 MAPPING_NAMES = frozenset(
     {
         "STATUS_MARK",
@@ -64,7 +63,7 @@ def test_every_glyph_of_the_neighbor_table_has_a_meaning_and_every_meaning_a_gly
 
 
 def test_the_default_report_ends_with_the_marks_and_the_terms() -> None:
-    lines = legend_lines(render_overview(REPORT, steps=PLAIN_STEPS))
+    lines = legend_lines(render_overview(REPORT, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0))
     joined = " ".join(" ".join(lines).split())
     for mark, meaning in MARK_MEANING.items():
         assert f"{meaning} {mark}" in joined
@@ -74,30 +73,32 @@ def test_the_default_report_ends_with_the_marks_and_the_terms() -> None:
 
 
 def test_the_details_report_adds_the_neighbor_table_marks() -> None:
-    joined = " ".join(" ".join(legend_lines(render_report(REPORT, steps=PLAIN_STEPS))).split())
+    joined = " ".join(
+        " ".join(legend_lines(render_report(REPORT, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0))).split()
+    )
     assert "Neighbor table:" in joined
     for mark, meaning in NEIGHBOR_MARK_MEANING.items():
         assert f"{meaning} {mark}" in joined
 
 
 def test_every_legend_line_fits_80_terminal_cells() -> None:
-    for output in (render_overview(REPORT, steps=PLAIN_STEPS), render_report(REPORT, steps=PLAIN_STEPS)):
+    for output in (
+        render_overview(REPORT, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+        render_report(REPORT, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+    ):
         for line in legend_lines(output):
             assert cells(line) <= LEGEND_LINE_CELLS, line
 
 
-def test_no_report_line_is_wider_than_100_terminal_cells() -> None:
-    for output in (render_overview(REPORT, steps=PLAIN_STEPS), render_report(REPORT, steps=PLAIN_STEPS)):
-        for line in output.splitlines():
-            assert cells(line) <= REPORT_LINE_CELLS, line
-
-
-def test_the_header_stays_within_100_terminal_cells_for_a_wide_site_name() -> None:
+def test_the_header_stays_within_80_terminal_cells_for_a_wide_site_name() -> None:
     wide = replace(REPORT, site_name="漢" * 24)
-    for output in (render_overview(wide, steps=PLAIN_STEPS), render_report(wide, steps=PLAIN_STEPS)):
+    for output in (
+        render_overview(wide, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+        render_report(wide, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+    ):
         header = output.splitlines()[:5]
         assert any("Report" in line for line in header)
-        assert all(cells(line) <= REPORT_LINE_CELLS for line in header), header
+        assert all(cells(line) <= LEGEND_LINE_CELLS for line in header), header
 
 
 def test_a_glyph_is_never_a_literal_in_a_row_of_the_renderer() -> None:

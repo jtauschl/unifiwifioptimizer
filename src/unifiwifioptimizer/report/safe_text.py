@@ -44,6 +44,29 @@ def bounded_path(value: str) -> str:
     return text[: MAX_PATH_CHARS - 1 - NAME_MAX] + "…" + text[-NAME_MAX:]
 
 
+def cell_width(value: str) -> int:
+    """The terminal cells `value` takes: a combining character none, an East Asian wide or fullwidth one two, any
+    other one."""
+    return sum(
+        0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+        for char in value
+    )
+
+
+def fit_cells(value: str, max_cells: int) -> str:
+    """The longest start of `value` that takes at most `max_cells` cells; a wide character that would cross the limit
+    is left out whole."""
+    shown: list[str] = []
+    used = 0
+    for char in value:
+        width = cell_width(char)
+        if used + width > max_cells:
+            break
+        shown.append(char)
+        used += width
+    return "".join(shown)
+
+
 def bounded_repr(value: str, max_chars: int = MAX_CHARS) -> str:
     """`value` as the person typed it, quoted and escaped by `repr`, then bounded like `safe_text`: the bound applies
     after the escaping, which can expand the text, and the two quotes do not count against it."""

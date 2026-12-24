@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 from tests.unit.printed import PLAIN
 from unifiwifioptimizer.adapters.unifi import parse
-from unifiwifioptimizer.app.run import RunResult, RunVerdict, SiteOutcome, run_analysis, select_sites
+from unifiwifioptimizer.app.run import RunResult, SiteOutcome, run_analysis, select_sites
 from unifiwifioptimizer.app.trust import TrustSubject
 from unifiwifioptimizer.config.load import LoadedConfig
 from unifiwifioptimizer.config.locations import ConfigLocation
@@ -40,6 +40,7 @@ from unifiwifioptimizer.domain.models import (
     WlanConfig,
 )
 from unifiwifioptimizer.domain.report import ScanState
+from unifiwifioptimizer.domain.run_status import RunVerdict
 from unifiwifioptimizer.domain.scan import ScanFailure, ScanFailureKind, ScanPass, ScanTarget
 from unifiwifioptimizer.domain.secrets import Secret
 

@@ -12,7 +12,7 @@ import pytest
 
 from tests.unit.adapters.test_openssh import ASKPASS, ENVIRON, SCRIPT, target
 from tests.unit.analysis.builders import golden_input, scan_pass
-from tests.unit.printed import PLAIN, PLAIN_STEPS, given
+from tests.unit.printed import PLAIN, PLAIN_STATUS, PLAIN_STEPS, given
 from unifiwifioptimizer.adapters.ssh.openssh import build_invocation, classify_exit
 from unifiwifioptimizer.analysis.site_analyzer import analyze_site
 from unifiwifioptimizer.app.scanning import failure_kind
@@ -122,8 +122,8 @@ def failing(inp, kind: ScanFailureKind, ap: str = "AP-1", passes: int = 3):  # t
 def test_every_reader_prints_the_words_and_the_step_once_and_never_the_enum_value(kind: ScanFailureKind) -> None:
     words, step = EXPECTED[kind]
     report = analyze_site(failing(golden_input(), kind))
-    overview = render_overview(report, width=None, steps=PLAIN_STEPS)
-    details = render_report(report, width=None, steps=PLAIN_STEPS)
+    overview = render_overview(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
+    details = render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     finding = f"* AP-1: every scan pass failed: {words}"
     assert finding in overview
     assert f"Scan failed on AP-1: 3 pass(es) ({words})." in overview
@@ -139,8 +139,8 @@ def test_two_access_points_with_the_same_kind_share_one_step() -> None:
     )
     report = analyze_site(inp)
     sentence = "host key not stored: `unifiwifioptimizer trust-host-keys --site default`"
-    assert render_overview(report, width=None, steps=PLAIN_STEPS).count(sentence) == 1
-    assert render_report(report, width=None, steps=PLAIN_STEPS).count(sentence) == 1
+    assert render_overview(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0).count(sentence) == 1
+    assert render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0).count(sentence) == 1
 
 
 def test_a_long_site_id_folds_the_step_without_losing_a_word() -> None:
@@ -148,7 +148,10 @@ def test_a_long_site_id_folds_the_step_without_losing_a_word() -> None:
     for kind in (ScanFailureKind.AUTHENTICATION, ScanFailureKind.ADDRESS_REFUSED, ScanFailureKind.HOST_KEY_MISMATCH):
         report = replace(analyze_site(failing(golden_input(), kind)), site_id=site)
         words, step = EXPECTED[kind][0], FAILURE_ADVICE[kind].step(site, PLAIN)
-        for text in (render_overview(report, steps=PLAIN_STEPS), render_report(report, steps=PLAIN_STEPS)):
+        for text in (
+            render_overview(report, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+            render_report(report, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0),
+        ):
             assert f"{words}: {step}" in " ".join(text.split()), kind
 
 
@@ -162,7 +165,7 @@ def test_a_partial_failure_names_the_words_and_two_kinds_stay_in_declaration_ord
     )
     scans = tuple(replace(s, passes=mixed) if s.ap_name == "AP-1" else s for s in inp.scan.scans)
     report = analyze_site(replace(inp, scan=replace(inp.scan, scans=scans)))
-    details = render_report(report, width=None, steps=PLAIN_STEPS)
+    details = render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     assert (
         "2 of 3 passes failed (changed host key, scan timed out); the readings come from the successful passes"
         in details
@@ -345,8 +348,11 @@ def test_the_report_prints_the_step_of_the_run_once_in_the_overview_and_in_the_d
     context = TrustStepContext(gate_ran=gate_ran, commands=BOTH)
     report = analyze_site(failing(golden_input(), kind))
     line = f"{FAILURE_ADVICE[kind].words}: {failure_step(kind, 'default', context)}"
-    for text in (render_overview(report, width=None, steps=context), render_report(report, width=None, steps=context)):
+    for text in (
+        render_overview(report, width=None, steps=context, status=PLAIN_STATUS, exit_code=0),
+        render_report(report, width=None, steps=context, status=PLAIN_STATUS, exit_code=0),
+    ):
         assert text.count(line) == 1, (kind, gate_ran)
-    default = render_overview(report, width=None, steps=PLAIN_STEPS)
+    default = render_overview(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     assert default.count(f"{FAILURE_ADVICE[kind].words}: {failure_step(kind, 'default', PLAIN_STEPS)}") == 1
     assert "--known-hosts" not in default and "--config-file" not in default

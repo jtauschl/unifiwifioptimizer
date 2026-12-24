@@ -6,7 +6,8 @@ from dataclasses import replace
 
 import pytest
 
-from tests.unit.printed import PLAIN_STEPS
+from tests.unit.printed import PLAIN_STATUS, PLAIN_STEPS
+from tests.unit.report import tx_table
 from unifiwifioptimizer.analysis.channel_plan import _foreign, extended_channel_plan
 from unifiwifioptimizer.analysis.neighbors import reduce_band_passes
 from unifiwifioptimizer.analysis.site_analyzer import analyze_site
@@ -212,7 +213,7 @@ def test_foreign_bssid_is_median_deduplicated_and_frequency_tie_is_counted_witho
 def test_extended_output_is_additive_and_hides_bssid_and_ssid() -> None:
     inp = golden_input()
     report = analyze_site(replace(inp, extended=True))
-    text, encoded = render_report(report, steps=PLAIN_STEPS), render_json([report])
+    text, encoded = render_report(report, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0), render_json([report])
     data = json.loads(encoded)["sites"][0]["extended_channel_plan"]
     assert "Extended channel plan" in text
     assert data["bands"][0]["status"] == "unavailable"
@@ -240,7 +241,7 @@ def test_a_populated_plan_carries_foreign_counts_but_neither_bssid_nor_ssid() ->
     )
     plan = next(b for b in report.extended_channel_plan.bands if b.band is Band.GHZ_2)  # type: ignore[union-attr]
     assert plan.status == "recommended" and plan.foreign_overlaps_before == 2
-    exposed = render_report(report, steps=PLAIN_STEPS) + render_json([report])
+    exposed = render_report(report, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0) + render_json([report])
     for secret in (neighbor.bssid, "Neighbor-Secret-Net"):
         assert secret not in exposed
 
@@ -255,7 +256,7 @@ def test_ap_setup_groups_actions_and_defers_every_radio_on_a_changed_band() -> N
         extended=True,
     )
     report = analyze_site(inp)
-    text = render_report(report, width=None, steps=PLAIN_STEPS)
+    text = render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     setup = text.split("  AP setup — current snapshot", 1)[1].split("  WLAN       ", 1)[0]
     assert text.index("  AP setup — current snapshot") < text.index("  WLAN       ")
     assert "Apply the complete site-wide candidate channel assignment for 2.4 GHz" in setup
@@ -266,9 +267,11 @@ def test_ap_setup_groups_actions_and_defers_every_radio_on_a_changed_band() -> N
     assert "ch 6/20 MHz; keep in site-wide plan" in second
     for block in (first, second):
         two = block.split("    2.4 GHz", 1)[1].split("    5 GHz", 1)[0]
-        assert "Transmit Power" in two and "reassess after channel changes" in two
-        assert "Minimum RSSI" in two and "reassess after channel changes" in two
+        assert "Transmit Power" not in two
+        assert "Minimum RSSI             disabled; reassess after channel changes" in two
         assert "set to Custom" not in two
+    waits = "provisional: re-run after the channel changes are applied"
+    assert [tx_table.note(text, ap, "2.4 GHz") for ap in ("AP-1", "AP-2")] == [waits, waits]
     assert "5 GHz channel plan unavailable" in setup
     assert "disabled (if enabled:" in first
 
@@ -297,7 +300,7 @@ def test_5g_channel_move_defers_roaming_advice_with_or_without_client_power_over
     )
     assert report.extended_channel_plan is not None
     assert next(b for b in report.extended_channel_plan.bands if b.band is Band.GHZ_5).has_changes
-    text = render_report(report, width=None, steps=PLAIN_STEPS)
+    text = render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     assert "re-run before using TX, Minimum RSSI or WLAN Handoff Suggestions (802.11v) advice on those bands" in text
 
 
@@ -314,7 +317,7 @@ def test_ap_setup_pins_an_unchanged_auto_radio_in_the_candidate_plan() -> None:
         )
     )
     setup = (
-        render_report(report, width=None, steps=PLAIN_STEPS)
+        render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
         .split("  AP setup — current snapshot", 1)[1]
         .split("  WLAN       ", 1)[0]
     )
@@ -323,17 +326,15 @@ def test_ap_setup_pins_an_unchanged_auto_radio_in_the_candidate_plan() -> None:
 
 def test_ap_setup_preserves_unavailable_states_and_tx_sequence() -> None:
     report = analyze_site(replace(golden_input(), extended=True))
-    setup = (
-        render_report(report, width=None, steps=PLAIN_STEPS)
-        .split("  AP setup — current snapshot", 1)[1]
-        .split("  WLAN       ", 1)[0]
-    )
+    text = render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
+    setup = text.split("  AP setup — current snapshot", 1)[1].split("  WLAN       ", 1)[0]
     assert "2.4 GHz channel plan unavailable: Channel AI manages an automatic radio" in setup
     assert "5 GHz channel plan unavailable: Channel AI manages an automatic radio" in setup
     assert "After a TX change, re-run before setting Minimum RSSI" in setup
-    assert "set to 10 dBm" in setup
-    assert "17 dBm effective (auto mode), configured 6 dBm is stale" in setup
-    assert "18 dBm effective, configured 24 dBm (regulatory cap)" in setup
+    assert "Transmit Power" not in setup
+    assert tx_table.row(text, "AP-2", "2.4 GHz") == ["Custom", "6 dBm", "6 dBm", "10 dBm", "10 dBm", "14 dBm"]
+    assert "TX 17 dBm (auto, configured 6 dBm is stale)" in text
+    assert "TX 18 dBm (configured 24 dBm, regulatory cap)" in text
     assert "disabled; reassess after the TX change" in setup
     assert "site-wide candidate" not in setup
 
@@ -359,7 +360,7 @@ def test_ap_setup_does_not_turn_no_improvement_or_offline_data_into_actions() ->
         extended_channel_plan=replace(report.extended_channel_plan, bands=(fake_assignment, second)),
     )
     setup = (
-        render_report(report, width=None, steps=PLAIN_STEPS)
+        render_report(report, width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
         .split("  AP setup — current snapshot", 1)[1]
         .split("  WLAN       ", 1)[0]
     )
@@ -411,7 +412,7 @@ def test_extended_text_sanitizes_external_ap_names() -> None:
         for name, peers in inp.neighbors.items()
     }
     report = analyze_site(replace(inp, snapshot=renamed, neighbors=neighbors, extended=True))
-    text = render_report(report, steps=PLAIN_STEPS)
+    text = render_report(report, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     assert "Extended channel plan" in text and "\x1b" not in text and chr(0x202E) not in text
     assert chr(0x202E) not in render_json([report])
 

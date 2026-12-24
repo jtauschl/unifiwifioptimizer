@@ -5,8 +5,9 @@ import os
 
 import pytest
 
-from unifiwifioptimizer.cli.progress import StderrProgress, _cell_width
+from unifiwifioptimizer.cli.progress import StderrProgress
 from unifiwifioptimizer.domain.scan import ScanFailure, ScanFailureKind
+from unifiwifioptimizer.report.safe_text import cell_width
 
 RLO = chr(0x202E)
 
@@ -62,7 +63,7 @@ def test_interactive_scan_rewrites_one_bounded_line_and_clears_it_before_errors(
     assert text.count("Scanning") == 3 and text.count("scan failed") == 2
     assert "\r" in text and "\x1b" not in text and RLO not in text
     assert "    AP: scan failed (scan timed out, pass 1/3)\n" in text
-    assert all(_cell_width(part) <= 39 for part in text.split("\r") if part.startswith("  Scanning"))
+    assert all(cell_width(part) <= 39 for part in text.split("\r") if part.startswith("  Scanning"))
     assert "pass 2/3" in text
     assert text.endswith("  analyzing site site...\n")
 

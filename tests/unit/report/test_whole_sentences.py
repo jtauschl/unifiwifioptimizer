@@ -16,7 +16,7 @@ import pytest
 
 from tests.unit.analysis.builders import ap_named, band_scan, golden_input, scan_pass, with_ap
 from tests.unit.compliance.builders import PROFILES, standard_wlan
-from tests.unit.printed import PLAIN_STEPS
+from tests.unit.printed import PLAIN_STATUS, PLAIN_STEPS
 from unifiwifioptimizer.analysis.site_analyzer import analyze_site
 from unifiwifioptimizer.app.use_cases import SiteOverview
 from unifiwifioptimizer.compliance.engine import evaluate_site
@@ -32,7 +32,7 @@ from unifiwifioptimizer.domain.report import (
 )
 from unifiwifioptimizer.domain.scan import BandScanStatus, SiteScan
 from unifiwifioptimizer.report import text
-from unifiwifioptimizer.report.safe_text import MAX_CHARS
+from unifiwifioptimizer.report.safe_text import MAX_CHARS, cell_width
 from unifiwifioptimizer.report.text import SENTENCE_MAX, WIDTH, render_overview, render_report, render_site
 
 # The old bound of a tool sentence and the widest bound of a bare token: a tool sentence longer than both is cut by
@@ -137,11 +137,29 @@ def with_every_sentence(report: SiteReport, make: Callable[[str, Any], Any]) -> 
     return replace(made, compliance=replace(made.compliance, evaluations=evaluations))
 
 
+def without_top_note(output: str) -> str:
+    """The output without the `Top note` row of the result block. That row is a two-line summary of a finding whose
+    whole sentence is printed under Notes, and it ends in a pointer there when the sentence is longer."""
+    kept: list[str] = []
+    in_row = False
+    for line in output.splitlines():
+        in_row = line.startswith("  Top note") or (in_row and line.startswith(" " * 13))
+        if not in_row:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def rendered(report: SiteReport, width: int | None) -> list[str]:
     # A fold may break a line between two words.
     return [
-        " ".join(render_overview(report, width, steps=PLAIN_STEPS).split()),
-        " ".join(render_report(report, width, steps=PLAIN_STEPS).split()),
+        " ".join(
+            without_top_note(
+                render_overview(report, width, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
+            ).split()
+        ),
+        " ".join(
+            without_top_note(render_report(report, width, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)).split()
+        ),
     ]
 
 
@@ -281,7 +299,7 @@ def test_a_string_beyond_the_bound_ends_in_an_ellipsis_at_the_bound(length: int)
         mgmt=None,
         problems=(),
     )
-    assert f"not usable ({kept})" in render_site(overview)
+    assert f"not usable ({kept})" in " ".join(render_site(overview).split())
 
 
 def test_the_fixture_reaches_incomplete_roaming_and_two_bands_of_plan() -> None:
@@ -318,5 +336,5 @@ def test_a_name_longer_than_the_width_stays_whole_and_only_its_line_overruns() -
     line = f"    ! {name}: shares its name with another access point; rename one of them to tell them apart"
     folded = text._fold(line, WIDTH)
     assert " ".join(folded.split()) == " ".join(line.split())
-    assert [row for row in folded.splitlines() if len(row) > WIDTH and name not in row] == []
+    assert [row for row in folded.splitlines() if cell_width(row) > WIDTH and name not in row] == []
     assert any(name in row for row in folded.splitlines())

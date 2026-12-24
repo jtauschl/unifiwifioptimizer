@@ -15,7 +15,9 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - A WLAN without 5 GHz is expected to have Handoff Suggestions off, whatever its profile says.
 - A profile can pin `multicast_suppressor_mode` (`off`, `conservative`, `aggressive`).
 - The information finding `advanced_set_to_auto` marks a WLAN whose Advanced switch is on Auto.
-- The transmit-power row shows the set value, the effective power and the EIRP, e.g. `Auto (effective 17 dBm, EIRP 20 dBm)`.
+- One transmit-power table lists every access point and band: mode, set value, effective power, EIRP, target and target EIRP.
+- The report starts with its result: the pending changes, the exit code with its reason when it is not 0, and the most severe note.
+- Text output folds at 80 terminal cells in `run`, `run --details`, `sites` and `site`; a wide character counts as two cells.
 - Each WLAN title names its network and VLAN (`→ network IoT, VLAN 30`); the JSON evaluation carries `network` and `vlan` (reads `rest/networkconf`, GET).
 - The channel-reuse finding names its cause and remedy: add channels to the Channel AI list, reduce the width or accept co-channel reuse.
 - Check marks are colored on a terminal; redirected output, `--json`, `NO_COLOR` and `TERM=dumb` stay plain.
@@ -24,7 +26,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - `--help` lists the exit codes, and a partial run prints one stderr line per partial site with its reasons.
 - An interactive terminal shows one updating scan line during a scan, ended before any error message.
 - Optional `rf.client_tx_dbm_5g_upper` sets the assumed client power for 5 GHz channels 100–140; Minimum RSSI and Handoff Suggestions (802.11v) show it.
-- Advice that depends on another pending change carries a `deferred_by` mark in the text, the JSON and the footer counts.
+- Advice that depends on another pending change carries a `deferred_by` mark in the text, the JSON and the result counts.
 - `derived.pending_tx_changes` counts only the power changes that can be applied now; `derived.waiting_items` counts the items that wait.
 - A band without a power recommendation says what it lacks (no scan, DFS check, power values, neighbor); the Minimum RSSI row shows the controller's own state.
 - The Handoff Suggestions row names why no threshold was derived; a WLAN that only one access point broadcasts is not applicable.
@@ -125,7 +127,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - An error about a very long path keeps its diagnosis: the path is shortened in the middle and the reason stays whole.
 
 ### Changed
-- `run` prints the WLANs first, then each access point's radios, the RF notes and the limits of the data; `--details` prints the complete report.
+- `run` prints the result first, then the transmit-power table, the WLANs, each access point's radios, the RF notes and the limits of the data; `--details` prints the complete report.
 - **Breaking:** TLS certificates are always verified; a controller with a self-signed certificate fails with exit 4. Set `controller.cert_fingerprint` or `controller.ca_cert` ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#tls-certificates)).
 - **Breaking:** SSH host keys are always verified; answer the question `run` asks in a terminal, or run `trust-host-keys --site <site-id>` once per site before an unattended scan ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#ssh-host-keys)).
 - **Breaking:** the Bash tool, `install.sh`, Ruby and `sshpass` are gone; install with `uv tool install unifiwifioptimizer` (Python 3.11, OpenSSH 8.4). Move your configuration first ([migration](https://github.com/jtauschl/unifiwifioptimizer/blob/main/docs/MIGRATION.md#installation)).
@@ -161,7 +163,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - Handoff Suggestions (802.11v) is a per-WLAN compliance check next to Fast Roaming, matching UniFi's move of the setting to WLAN level.
 - Its target threshold is the conservative minimum of the site-aware corridor over the broadcasting access points' RF neighbors that carry the SSID.
 - A WLAN whose broadcasting access points have incomplete data is reported `Incomplete` with the reason, not a ✓/✗ verdict from partial data.
-- The text report folds lines longer than 100 columns; a continuation starts under the value column or past the bullet.
+- A folded line continues under its value column, at its own indent or past its opener; a command or a too-wide word stays whole.
 - `ssh.auth: controller` (the default) reads the controller-managed SSH password through the API key, which must belong to a full Administrator.
 
 ## [0.4.0] - 2026-05-06

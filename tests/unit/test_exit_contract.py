@@ -53,7 +53,8 @@ def no_verifiable(site: str) -> SiteOutcome:
 
 
 def lines(*outcomes: SiteOutcome) -> list[str]:
-    return cli.exit_lines(RunResult(reports=(), outcomes=outcomes, host_key_gate_ran=False), PLAIN)
+    result = RunResult(reports=(), outcomes=outcomes, host_key_gate_ran=False)
+    return cli.exit_lines(result, PLAIN, cli.exit_code_for_run(result))
 
 
 def test_every_exit_code_has_a_row_in_the_table() -> None:

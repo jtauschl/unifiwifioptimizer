@@ -339,7 +339,7 @@ levels differ. It is a simplified contention indicator, not a prediction of what
 
 ### Optional site-wide channel proposal (`run --extended`)
 
-The default text report lists the WLANs and then the access points the way the controller UI does, followed by the RF notes and the evidence gaps.
+The default text report starts with its result and the transmit-power table, then lists the WLANs and the access points the way the controller UI does, followed by the RF notes and the evidence gaps.
 `--details` retains the complete per-WLAN and per-radio evidence. The extended view displays a channel move only for a recommended
 site-wide assignment. When any radio on a band changes channel, the report defers power and Minimum RSSI advice
 for every AP on that band until a new run: effective TX limits and neighbor readings may change even on a radio
@@ -348,7 +348,7 @@ radio's band until the new effective TX is observed. The Handoff Suggestions (80
 access points that broadcast it, so a failed Handoff Suggestions (802.11v) check waits when one of them moves its 5 GHz channel
 or has a 5 GHz power change pending, or, after a channel move, when the band's power advice waits; a check that
 does not depend on those (the profile expects the assistant off) never waits. The analysis marks this advice as
-deferred (`deferred_by` in the JSON, `channel_plan` or `tx_change`); the summary, the detailed text, the footer
+deferred (`deferred_by` in the JSON, `channel_plan` or `tx_change`); the summary, the detailed text, the result
 counts (`derived.pending_tx_changes` counts the power changes that can be applied now, `derived.waiting_items` the
 changes and failed checks that wait) and the JSON all read that mark. The power-change deferral applies to every
 `run`, not only to `--extended`. An Auto radio assigned its observed primary must be pinned

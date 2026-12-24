@@ -12,8 +12,10 @@ from unittest import mock
 
 import pytest
 
+from tests.unit.analysis.builders import golden_input
 from tests.unit.printed import PLAIN
 from unifiwifioptimizer.adapters.unifi import parse
+from unifiwifioptimizer.analysis.site_analyzer import analyze_site
 from unifiwifioptimizer.app.run import RunResult, SiteOutcome
 from unifiwifioptimizer.cli import main as cli
 from unifiwifioptimizer.cli.exit_codes import ExitCode
@@ -688,16 +690,36 @@ def test_a_defect_that_is_no_domain_error_surfaces_instead_of_becoming_an_exit_c
         ),
     ],
 )
+@pytest.mark.parametrize("details", [False, True])
 def test_run_exits_with_the_verdict_of_the_analysis_through_the_real_entry(
-    monkeypatch: pytest.MonkeyPatch, overrides: dict[str, object], code: ExitCode
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    overrides: dict[str, object],
+    code: ExitCode,
+    details: bool,
 ) -> None:
+    """The number the report prints and the code `main` returns come from one place: a renderer test with a constant
+    would pass with any code."""
     values: dict[str, object] = {
         "site_id": "default", "scanning": True, "partial_reasons": (), "scanned_ap_count": 4,
         "verifiable_ap_count": 4, "host_key_failures": {},
     }  # fmt: skip
     values.update(overrides)
-    result = RunResult(reports=(), outcomes=(SiteOutcome(**values),), host_key_gate_ran=False)  # type: ignore[arg-type]
+    outcome = SiteOutcome(**values)  # type: ignore[arg-type]
+    report = analyze_site(golden_input())
+    result = RunResult(reports=(report,), outcomes=(outcome,), host_key_gate_ran=False)
     monkeypatch.setattr(cli, "load_config", lambda explicit=None, commands=None: configured({"default": SCANNING_SITE}))
     monkeypatch.setattr(cli, "_client", lambda loaded_config, args, commands: (FixtureApi(), None))
     monkeypatch.setattr(cli, "run_analysis", lambda *args, **kwargs: result)
-    assert cli.main(["run"]) == code
+    assert cli.main(["run", *(["--details"] if details else [])]) == code
+    lines = capsys.readouterr().out.splitlines()
+    starts = [index for index, line in enumerate(lines) if line.startswith("  Exit ")]
+    if code is ExitCode.OK:
+        assert starts == []
+        return
+    assert len(starts) == 1
+    row = starts[0]
+    end = row + 1
+    while lines[end].startswith(" " * 13):
+        end += 1
+    assert f"exit {int(code)}" in " ".join(" ".join(lines[row:end]).split())

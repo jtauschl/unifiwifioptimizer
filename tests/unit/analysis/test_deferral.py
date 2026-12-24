@@ -1,4 +1,4 @@
-"""Which advice waits for which change: the mark that the text, the footer and the JSON all read."""
+"""Which advice waits for which change: the mark that the text, the result block and the JSON all read."""
 
 from dataclasses import replace
 

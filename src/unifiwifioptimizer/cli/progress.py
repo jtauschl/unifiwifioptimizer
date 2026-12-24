@@ -2,33 +2,12 @@
 
 import os
 import sys
-import unicodedata
 from typing import TextIO
 
 from unifiwifioptimizer.domain.scan import FAILURE_ADVICE, ScanFailure, ScanPass
-from unifiwifioptimizer.report.safe_text import safe_text
+from unifiwifioptimizer.report.safe_text import cell_width, fit_cells, safe_text
 
 MAX_CAUSE_CHARS = 240
-
-
-def _cell_width(value: str) -> int:
-    return sum(
-        0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
-        for char in value
-    )
-
-
-def _fit_status(value: str, columns: int) -> str:
-    limit = max(1, columns - 1)
-    shown: list[str] = []
-    used = 0
-    for char in value:
-        width = _cell_width(char)
-        if used + width > limit:
-            break
-        shown.append(char)
-        used += width
-    return "".join(shown)
 
 
 class StderrProgress:
@@ -69,11 +48,11 @@ class StderrProgress:
         except (OSError, ValueError):
             columns = 80
         prefix, suffix = "  Scanning ", f" · pass {pass_index + 1}/{passes}"
-        label_columns = max(1, columns - _cell_width(prefix) - _cell_width(suffix))
+        label_columns = max(1, columns - cell_width(prefix) - cell_width(suffix))
         who = safe_text(ap_name, 64) if self._active == 1 else f"{self._active} access points"
-        label = _fit_status(who, label_columns)
-        line = _fit_status(f"{prefix}{label}{suffix}", columns)
-        line_width = _cell_width(line)
+        label = fit_cells(who, max(1, label_columns - 1))
+        line = fit_cells(f"{prefix}{label}{suffix}", max(1, columns - 1))
+        line_width = cell_width(line)
         self._stream.write("\r" + line + " " * max(0, self._status_width - line_width))
         self._stream.flush()
         self._status_width = line_width

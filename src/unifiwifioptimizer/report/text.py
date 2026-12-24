@@ -2,9 +2,9 @@
 read in terminals and pasted into tickets alike; `--json` exists for machines."""
 
 import re
-import textwrap
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from typing import NamedTuple
 
 from unifiwifioptimizer.app.use_cases import SiteOverview, SitesOverview
 from unifiwifioptimizer.compliance.rules import RULE_BY_CODE
@@ -46,6 +46,7 @@ from unifiwifioptimizer.domain.report import (
     WlanEvaluation,
     WlanRoamingSummary,
 )
+from unifiwifioptimizer.domain.run_status import SiteStatus
 from unifiwifioptimizer.domain.scan import (
     FAILURE_ADVICE,
     ScanFailureKind,
@@ -53,7 +54,15 @@ from unifiwifioptimizer.domain.scan import (
     failure_step,
     failure_words,
 )
-from unifiwifioptimizer.report.safe_text import REPORT_MARKS, hides_nothing, safe_line_start, safe_text
+from unifiwifioptimizer.report.exit_note import exit_note
+from unifiwifioptimizer.report.safe_text import (
+    REPORT_MARKS,
+    cell_width,
+    fit_cells,
+    hides_nothing,
+    safe_line_start,
+    safe_text,
+)
 from unifiwifioptimizer.report.ui_paths import in_ui_order, ui_hint, ui_path
 from unifiwifioptimizer.rf.constants import (
     MIN_RSSI_MAX_DBM,
@@ -64,15 +73,24 @@ from unifiwifioptimizer.rf.constants import (
 )
 
 
+def _column(value: str, cells: int) -> str:
+    """`value` as a table cell of exactly `cells` terminal cells: sanitized, cut with an ellipsis when it is wider, and
+    padded; a bound in code points alone lets wide text take twice the room."""
+    text = safe_text(value)
+    if cell_width(text) > cells:
+        text = fit_cells(text, cells - 1) + "…"
+    return text + " " * (cells - cell_width(text))
+
+
 def render_sites(overview: SitesOverview) -> str:
-    lines = ["", f"  {'Site ID':<20}  {'Site Name':<24}  Access Points"]
+    lines = ["", f"  {'Site ID':<{SITE_ID_COLUMN}}  {'Site Name':<{SITE_NAME_COLUMN}}  Access Points"]
     for summary in overview.sites:
         count = str(summary.access_point_count)
         if summary.unparsable_count:
             count += f" (+{summary.unparsable_count} unparsable)"
-        site_id = safe_text(summary.site.id, SITE_ID_COLUMN)
-        description = safe_text(summary.site.description, SITE_NAME_COLUMN)
-        lines.append(f"  {site_id:<{SITE_ID_COLUMN}}  {description:<{SITE_NAME_COLUMN}}  {count}")
+        site_id = _column(summary.site.id, SITE_ID_COLUMN)
+        description = _column(summary.site.description, SITE_NAME_COLUMN)
+        lines.append(f"  {site_id}  {description}  {count}")
     if not overview.sites:
         lines.append("  No UniFi sites were returned by the controller.")
     lines.append("")
@@ -80,10 +98,10 @@ def render_sites(overview: SitesOverview) -> str:
 
 
 def render_site(overview: SiteOverview) -> str:
-    lines = [
+    lines: list[str] = [
         "",
-        f"  Site ID:   {safe_text(overview.site.id)}",
-        f"  Site Name: {safe_text(overview.site.description)}",
+        Row(f"{SITE_ID_PREFIX}{safe_text(overview.site.id)}", SITE_VALUE_COLUMN),
+        Row(f"{SITE_NAME_PREFIX}{safe_text(overview.site.description)}", SITE_VALUE_COLUMN),
         "",
     ]
     lines.append("  WLANs:")
@@ -103,7 +121,7 @@ def render_site(overview: SiteOverview) -> str:
     if not aps and not overview.unparsable_devices:
         lines.append("    none")
     lines.append("")
-    return "\n".join(lines) + "\n" + render_problems(overview.problems)
+    return "\n".join(_fold(line, WIDTH) for line in lines) + "\n" + render_problems(overview.problems)
 
 
 def render_problems(problems: tuple[FieldProblem, ...]) -> str:
@@ -113,7 +131,7 @@ def render_problems(problems: tuple[FieldProblem, ...]) -> str:
     lines += [f"    {safe_text(p.path, SENTENCE_MAX)}: {safe_text(p.message, SENTENCE_MAX)}" for p in problems[:20]]
     if len(problems) > 20:
         lines.append(f"    ... and {len(problems) - 20} more")
-    return "\n".join(lines) + "\n\n"
+    return "\n".join(_fold(line, WIDTH) for line in lines) + "\n\n"
 
 
 # --- the analysis report ---------------------------------------------------------------------------------------
@@ -172,7 +190,6 @@ GLOSSARY: Mapping[str, str] = {
     "CAC": "channel availability check",
     "SNR": "signal-to-noise ratio",
 }
-LEGEND_WIDTH = 80
 RSSI_COLUMN = 16
 READINGS_COLUMN = 8
 DIFF_COLUMN = 13
@@ -194,13 +211,17 @@ WLAN_ROW_LABEL = 36
 NAME = 24
 SITE_ID_COLUMN = 20
 SITE_NAME_COLUMN = 24
+SITE_ID_PREFIX = "  Site ID:   "
+SITE_NAME_PREFIX = "  Site Name: "
+# Where the value of the `site` header rows starts; both prefixes are this wide.
+SITE_VALUE_COLUMN = len(SITE_NAME_PREFIX)
 # What a tool sentence may hold before the sanitizer stops it: a sentence composed from parser-bounded names and
 # `listed` names stays below it, so only text a hostile controller shaped reaches it.
 SENTENCE_MAX = 1024
 NOT_SENT_VALUE = "not sent by the controller"
-# The report is read in terminals and pasted into tickets; a sentence longer than this is folded with a
+# The report is read in terminals and pasted into tickets; a line wider than this many terminal cells is folded with a
 # hanging indent so that a value column or a bullet stays recognizable as the start of its line.
-WIDTH = 100
+WIDTH = 80
 SETTING_LABEL: Mapping[str, str] = {TX_POWER: "Transmit Power", MIN_RSSI: "Minimum RSSI"}
 CHECK_LABELS: Mapping[str, str] = {
     "wlan_enabled": "WLAN Enabled",
@@ -218,6 +239,34 @@ SCOPE_NOTE = (
 )
 
 
+class Sentence(str):
+    """A line of running text. `_fold` continues it under its own first column; any other line is an item and
+    continues past its opener."""
+
+    __slots__ = ()
+
+
+class Row(str):
+    """An item line whose value starts at `column`, in terminal cells: `_fold` continues it under that column. The
+    producer states the column; a string operation (`rstrip`, `+`, an f-string) returns a plain `str`, so a `Row`
+    has to reach `_fold` as built."""
+
+    __slots__ = ("column",)
+    column: int
+
+    def __new__(cls, text: str, column: int) -> "Row":
+        row = super().__new__(cls, text)
+        row.column = column
+        return row
+
+
+class _Note(NamedTuple):
+    """One line of the `Notes` block, with the severity that ranks it for the top note of the result block."""
+
+    severity: Severity
+    text: str
+
+
 def name(value: str) -> str:
     """An access point or WLAN name wherever the report prints one; names open lines, so they may not start
     with one of the report's own marks."""
@@ -231,8 +280,16 @@ def check_label(code: str) -> str:
     return CHECK_LABELS.get(code, code.replace("_", " "))
 
 
+HEADER_LABEL = 10
+
+
+def _labeled(label: str, text: str) -> Row:
+    prefix = f"  {label:<{HEADER_LABEL}} "
+    return Row(prefix + text, cell_width(prefix))
+
+
 def _header(title: str, value: str, *more: tuple[str, str]) -> list[str]:
-    return [RULE, *(f"  {row:<10} {text}" for row, text in ((title, value), *more)), RULE, ""]
+    return [RULE, *(_labeled(row, text) for row, text in ((title, value), *more)), RULE, ""]
 
 
 def _site_header(report: SiteReport) -> list[str]:
@@ -243,6 +300,11 @@ def _site_header(report: SiteReport) -> list[str]:
     )
 
 
+def _setting(label: str, text: str) -> Row:
+    prefix = f"  {label:<{LABEL}} "
+    return Row(prefix + text, cell_width(prefix))
+
+
 def _environment(report: SiteReport) -> list[str]:
     env, rf = report.environment, report.rf
     preset = env.preset if env.preset is not None else "custom"
@@ -251,38 +313,37 @@ def _environment(report: SiteReport) -> list[str]:
         "  Environment",
         RULE,
         "",
-        f"  {'Path-loss model:':<{LABEL}} {preset} (n = {env.exponent:g}, 2.4 GHz extra loss {env.delta_db:.2f} dB)",
-        f"  {'Cell edge:':<{LABEL}} {rf.cell_edge_dbm} dBm "
-        f"(noise floor {rf.noise_floor_dbm} dBm + SNR {rf.required_snr_db} dB)",
+        _setting("Path-loss model:", f"{preset} (n = {env.exponent:g}, 2.4 GHz extra loss {env.delta_db:.2f} dB)"),
+        _setting(
+            "Cell edge:", f"{rf.cell_edge_dbm} dBm (noise floor {rf.noise_floor_dbm} dBm + SNR {rf.required_snr_db} dB)"
+        ),
     ]
     for band in sorted(report.corridors, key=lambda b: b.value):
         corridor = report.corridors[band]
         lines.append(
-            f"  {f'Target RSSI @ neighbor {band.label}:':<{LABEL}} {bounds(corridor.low_dbm, corridor.high_dbm)} dBm"
+            _setting(f"Target RSSI @ neighbor {band.label}:", f"{bounds(corridor.low_dbm, corridor.high_dbm)} dBm")
         )
-    min_rssi_line = (
-        f"  {'Minimum RSSI:':<{LABEL}} corridor floor - {rf.min_rssi_offset_db} dB, on the uplink "
-        f"(client {rf.client_tx_dbm} dBm)"
-    )
+    client = f"(client {rf.client_tx_dbm} dBm)"
     if rf.client_tx_dbm_5g_upper is not None:
-        min_rssi_line = (
-            f"  {'Minimum RSSI:':<{LABEL}} corridor floor - {rf.min_rssi_offset_db} dB, on the uplink "
-            "(assumed client TX by channel)"
-        )
-    lines.append(min_rssi_line)
+        client = "(assumed client TX by channel)"
+    lines.append(_setting("Minimum RSSI:", f"corridor floor - {rf.min_rssi_offset_db} dB, on the uplink {client}"))
     if rf.client_tx_dbm_5g_upper is not None:
         lines.append(
-            f"  {'Assumed client TX:':<{LABEL}} base {rf.client_tx_dbm} dBm; "
-            f"5 GHz blocks within ch 100-140 {rf.client_tx_dbm_5g_upper} dBm"
+            _setting(
+                "Assumed client TX:",
+                f"base {rf.client_tx_dbm} dBm; 5 GHz blocks within ch 100-140 {rf.client_tx_dbm_5g_upper} dBm",
+            )
         )
     lines += [
         Sentence(
             f"  {'':<{LABEL}} Ubiquiti recommends it for high-density sites; "
             f"{MIN_RSSI_VENDOR_START_DBM} dBm as a home/office starting point"
         ),
-        f"  {'Roaming trigger bounds:':<{LABEL}} {bounds(rf.roam_floor_dbm, rf.roam_ceiling_dbm)} dBm "
-        f"(margin {rf.roam_margin_db} dB)",
-        f"  {'Scan passes:':<{LABEL}} {_scan_passes(report)}",
+        _setting(
+            "Roaming trigger bounds:",
+            f"{bounds(rf.roam_floor_dbm, rf.roam_ceiling_dbm)} dBm (margin {rf.roam_margin_db} dB)",
+        ),
+        _setting("Scan passes:", _scan_passes(report)),
         "",
     ]
     return lines
@@ -312,7 +373,8 @@ def _check_line(check: CheckResult, *, hints_only: bool = False, more_reasons: i
     elif check.status is CheckStatus.NOT_PRESCRIBED:
         value = f"{NOT_SENT_VALUE} ({_UNJUDGED_WORDS[check.status]}: {check.detail})"
     more = f" (+{more_reasons} more: --details)" if more_reasons else ""
-    lines = [f"    {mark} {check_label(check.code):<{WLAN_ROW_LABEL}} {safe_text(value or '', SENTENCE_MAX)}{more}"]
+    prefix = f"    {mark} {check_label(check.code):<{WLAN_ROW_LABEL}} "
+    lines: list[str] = [Row(f"{prefix}{safe_text(value or '', SENTENCE_MAX)}{more}", cell_width(prefix))]
     if check.status is CheckStatus.FAILED and check.detail:
         lines.append(f"        {safe_text(check.detail, SENTENCE_MAX)}")
     if check.deferred_by is not None:
@@ -411,10 +473,11 @@ def _roaming_detail(summary: WlanRoamingSummary | None, report: SiteReport, show
     return lines
 
 
-UNVERIFIED_HEADROOM = (
-    " — headroom above the demonstrated power is unverified: the access point may hold it at the channel's "
-    "regulatory limit; re-run to see the power it runs"
+HEADROOM_CAVEAT = (
+    "Headroom above the demonstrated power is unverified: the access point may hold it at the channel's regulatory "
+    "limit; re-run to see the power it runs."
 )
+UNVERIFIED_ROW_NOTE = "headroom unverified, see the note below the table"
 
 
 def _target_eirp_dbm(rec: Recommendation, antenna_gain_dbi: int | None) -> int | None:
@@ -422,30 +485,13 @@ def _target_eirp_dbm(rec: Recommendation, antenna_gain_dbi: int | None) -> int |
     return rec.recommended + antenna_gain_dbi if antenna_gain_dbi is not None else None
 
 
-def _target_eirp(rec: Recommendation, antenna_gain_dbi: int | None) -> str:
-    eirp = _target_eirp_dbm(rec, antenna_gain_dbi)
-    return f" (EIRP {eirp} dBm)" if eirp is not None else ""
-
-
-def _tx_value(rec: Recommendation, antenna_gain_dbi: int | None) -> str:
-    mode = rec.current_mode
-    if rec.kind is RecommendationKind.CHANGE:
-        text = f"{rec.recommended} dBm" if mode is TxPowerMode.CUSTOM else f"set to Custom, {rec.recommended} dBm"
-        eirp = _target_eirp_dbm(rec, antenna_gain_dbi)
-        facts = [] if eirp is None else [f"EIRP {eirp} dBm"]
-        if rec.current is not None:
-            delta = rec.recommended - rec.current
-            facts.append(f"{'raise' if delta > 0 else 'reduce'} by {abs(delta)} dB from {rec.current} dBm")
-        if facts:
-            text += f" ({'; '.join(facts)})"
-        if rec.unverified_headroom:
-            text += UNVERIFIED_HEADROOM
-        return text
-    if rec.kind is RecommendationKind.CONFIRMED:
-        return f"{rec.current} dBm" + (
-            f" (mode {mode.value})" if mode is not None and mode is not TxPowerMode.CUSTOM else ""
-        )
-    return f"{rec.current} dBm, no change: {safe_text(rec.reason, SENTENCE_MAX)}"
+def _tx_evidence(rec: Recommendation) -> str:
+    """What the Transmit Power table does not carry: how the target follows from the current value. Only a change has
+    one; a held or confirmed row is complete in the table."""
+    if rec.current is None:
+        return "set the target of the Transmit Power table"
+    delta = rec.recommended - rec.current
+    return f"{'raise' if delta > 0 else 'reduce'} by {abs(delta)} dB from {rec.current} dBm"
 
 
 def _channel_text(band: BandReport) -> str:
@@ -533,15 +579,20 @@ def _band(band: BandReport) -> list[str]:
             f"{'readings':>{READINGS_COLUMN}}  {'receiver diff':>{DIFF_COLUMN}}"
         )
         for row in band.neighbors:
+            peer = name(row.peer)
+            if cell_width(peer) > NAME:
+                lines.append(f"  {peer}")
+                peer = ""
+            prefix = f"  {_padded(peer, NAME, right=False)}  "
             if row.rssi_dbm is None:
-                lines.append(f"  {name(row.peer):<{NAME}}  — ({_missing_reason(row).words})")
+                lines.append(Row(f"{prefix}— ({_missing_reason(row).words})", cell_width(prefix)))
                 continue
             marker = MARKER_GLYPH[row.marker] if row.marker is not None else ""
             source = f" {SOURCE_MARK[row.source]}" if row.source is not None and row.source in SOURCE_MARK else ""
             diff = f"{row.receiver_diff_db:+d} dB" if row.receiver_diff_db else ""
             reading = f"{row.rssi_dbm} dBm{source}"
             lines.append(
-                f"  {name(row.peer):<{NAME}}  {reading:<{RSSI_COLUMN}}{row.samples:>{READINGS_COLUMN}}"
+                f"{prefix}{reading:<{RSSI_COLUMN}}{row.samples:>{READINGS_COLUMN}}"
                 f"  {diff:>{DIFF_COLUMN}} {marker}".rstrip()
             )
         lines.append("")
@@ -549,20 +600,21 @@ def _band(band: BandReport) -> list[str]:
         lines.append(_finding_line(finding, "  "))
     if band.findings:
         lines.append("")
-    if band.recommendations:
+    recommendations = [
+        rec for rec in band.recommendations if rec.setting != TX_POWER or rec.kind is RecommendationKind.CHANGE
+    ]
+    if recommendations:
         lines.append("  Recommendations:")
-        for rec in band.recommendations:
+        for rec in recommendations:
             label = SETTING_LABEL.get(rec.setting, rec.setting)
-            value = (
-                _tx_value(rec, band.tx.antenna_gain_dbi)
-                if rec.setting == TX_POWER
-                else _min_rssi_value(rec, band.min_rssi)
-            )
+            value = _tx_evidence(rec) if rec.setting == TX_POWER else _min_rssi_value(rec, band.min_rssi)
             if rec.setting == MIN_RSSI and band.assumed_client_tx_dbm is not None:
                 value += f"; assumed client TX {band.assumed_client_tx_dbm} dBm"
-            lines.append(f"    {KIND_MARK[rec.kind]} {label:<{NAME}} {value}")
+            lines.append(_item(KIND_MARK[rec.kind], label, value, NAME))
             if rec.deferred_by is not None:
-                lines.append(f"        {_WAITS_FOR[rec.deferred_by]}")
+                # The transmit-power table already says what its rows wait for.
+                if rec.setting != TX_POWER:
+                    lines.append(f"        {_WAITS_FOR[rec.deferred_by]}")
                 continue
             path = ui_path(rec.setting)
             if rec.is_change and path is not None:
@@ -609,7 +661,7 @@ def _missing_reason(row: NeighborRow) -> MissingReason:
 def _ap(ap: ApReport) -> list[str]:
     model = f" ({safe_text(ap.model)})" if ap.model is not None else ""
     lines = _header("AP", f"{name(ap.name)}{model}")
-    lines.insert(2, f"  {'MAC':<10} {ap.mac}")
+    lines.insert(2, _labeled("MAC", ap.mac))
     if ap.state is DeviceState.DISCONNECTED:
         lines.append("  offline (no radio statistics)")
     for finding in ap.findings:
@@ -621,20 +673,9 @@ def _ap(ap: ApReport) -> list[str]:
     return lines
 
 
-def _setup_current_tx(band: BandReport) -> str:
-    tx = band.tx
-    if tx.effective_dbm is None:
-        return "effective power unavailable"
-    value = f"{tx.effective_dbm} dBm effective"
-    if tx.mode is not None and tx.mode is not TxPowerMode.CUSTOM:
-        value += f" ({tx.mode.value} mode)"
-    if tx.configured_dbm is not None and tx.configured_dbm != tx.effective_dbm:
-        value += f", configured {tx.configured_dbm} dBm"
-        if tx.mode is not None and tx.mode is not TxPowerMode.CUSTOM:
-            value += " is stale"
-        elif _regulatory_cap(tx):
-            value += " (regulatory cap)"
-    return value
+def _band_row(label: str, text: str) -> Row:
+    prefix = f"      {label:<{NAME}} "
+    return Row(prefix + text, cell_width(prefix))
 
 
 def _setup_band(band: BandReport, plan: BandChannelPlan, assignment: ChannelAssignment | None) -> list[str]:
@@ -659,24 +700,8 @@ def _setup_band(band: BandReport, plan: BandChannelPlan, assignment: ChannelAssi
             channel_value = f"{observed}; set fixed ch {assignment.proposed} to keep the site-wide plan"
         else:
             channel_value = f"{observed}; keep in site-wide plan"
-    lines = [f"    {band.band.label}", f"      {'Channel':<{NAME}} {channel_value}"]
-    recs = {rec.setting: rec for rec in band.recommendations}
-    tx_rec = recs.get(TX_POWER)
-    min_rec = recs.get(MIN_RSSI)
-    current_tx = _setup_current_tx(band)
-    if tx_rec is None:
-        tx_value = f"{current_tx}; {MISSING_PRECONDITION.get(band.outcome, NO_RECOMMENDATION)}"
-    elif tx_rec.deferred_by is Deferral.CHANNEL_PLAN:
-        tx_value = f"{current_tx}; reassess after channel changes"
-    elif tx_rec.kind is RecommendationKind.CHANGE:
-        action = _tx_value(tx_rec, band.tx.antenna_gain_dbi)
-        if not action.startswith("set to "):
-            action = f"set to {action}"
-        tx_value = f"{current_tx}; {action}"
-    elif tx_rec.kind is RecommendationKind.CONFIRMED:
-        tx_value = f"{current_tx}; keep current"
-    else:
-        tx_value = f"{current_tx}; no change: {safe_text(tx_rec.reason, SENTENCE_MAX)}"
+    lines: list[str] = [f"    {band.band.label}", _band_row("Channel", channel_value)]
+    min_rec = {rec.setting: rec for rec in band.recommendations}.get(MIN_RSSI)
     current_min = _min_rssi_state_text(band.min_rssi)
     if min_rec is None:
         min_value = f"{current_min}; {_min_rssi_missing(band)}"
@@ -688,10 +713,7 @@ def _setup_band(band: BandReport, plan: BandChannelPlan, assignment: ChannelAssi
         min_value = _min_rssi_value(min_rec, band.min_rssi)
         if band.assumed_client_tx_dbm is not None:
             min_value += f"; assumed client TX {band.assumed_client_tx_dbm} dBm"
-    lines += [
-        f"      {'Transmit Power':<{NAME}} {tx_value}",
-        f"      {'Minimum RSSI':<{NAME}} {min_value}",
-    ]
+    lines.append(_band_row("Minimum RSSI", min_value))
     return lines
 
 
@@ -891,42 +913,214 @@ def _no_change_verdict(report: SiteReport, *, overview: bool) -> str:
         or any(not band.outcome.carries_recommendation for ap in report.aps for band in ap.bands)
     )
     if not incomplete:
-        return "  No changes recommended."
-    return "  No changes recommended in the available data" + ("; see Data quality." if overview else ".")
+        return "No changes recommended."
+    return "No changes recommended in the available data" + ("; see Data quality." if overview else ".")
 
 
 def _footer(report: SiteReport) -> list[str]:
-    lines: list[str] = []
-    changes = report.actionable_changes
-    pending = report.pending_tx_changes
-    failed = report.failed_checks
-    waiting = report.waiting_items
-    channel_change = report.extended_channel_plan is not None and report.extended_channel_plan.has_changes
-    if changes or failed:
-        lines.append(
-            Sentence(
-                f"  {changes} pending setting change(s) ({pending} transmit power) and {failed} failed WLAN check(s). "
-                "After applying changes, run the tool again."
-            )
-        )
-    if channel_change:
-        lines.append(Sentence("  A site-wide channel change is proposed above; apply it and run the tool again."))
-    if waiting:
-        lines.append(
-            Sentence(f"  {waiting} further item(s) wait for the changes above; run the tool again after applying them.")
-        )
-    if not changes and not failed and not channel_change and not waiting:
-        if any(f.severity in (Severity.ADVISORY, Severity.WARNING, Severity.ERROR) for f in report.findings):
-            lines.append(Sentence("  No setting changes recommended; RF findings above still need review."))
-        else:
-            lines.append(Sentence(_no_change_verdict(report, overview=False)))
-    if report.partial_reasons:
-        reasons = ", ".join(r.words for r in report.partial_reasons)
-        lines.append(Sentence(f"  Partial result ({reasons})."))
     client_power = "a typical client power (`rf.client_tx_dbm`)"
     if report.rf.client_tx_dbm_5g_upper is not None:
         client_power = "an assumed client power (`rf.client_tx_dbm` or `rf.client_tx_dbm_5g_upper` by channel)"
-    lines += ["", Sentence(f"  {SCOPE_NOTE.format(client_power=client_power)}"), ""]
+    return [Sentence(f"  {SCOPE_NOTE.format(client_power=client_power)}"), ""]
+
+
+# --- the result and the transmit-power table --------------------------------------------------------------------
+
+RESULT_ROW = "Result"
+EXIT_ROW = "Exit"
+TOP_NOTE_ROW = "Top note"
+# The top note of the result block takes at most this many lines, so the block and the start of the transmit-power
+# table stay inside the first 24 lines of a default terminal; a longer note ends in a pointer to its full text.
+TOP_NOTE_LINES = 2
+EVIDENCE_HINT = "Full evidence: run with --details."
+RERUN_HINT = "After applying changes, run the tool again."
+
+
+def _result_sentences(report: SiteReport, *, details: bool) -> str:
+    changes, failed, waiting = report.actionable_changes, report.failed_checks, report.waiting_items
+    channel_change = report.extended_channel_plan is not None and report.extended_channel_plan.has_changes
+    sentences: list[str] = []
+    if changes or failed:
+        sentences.append(
+            f"{changes} pending setting change(s) ({report.pending_tx_changes} transmit power) and {failed} failed "
+            "WLAN check(s)."
+        )
+    if channel_change:
+        sentences.append("A site-wide channel change is proposed below.")
+    if waiting:
+        sentences.append(f"{waiting} further item(s) wait until the proposed changes are applied.")
+    if changes or failed or channel_change or waiting:
+        sentences.append(RERUN_HINT)
+    elif details and any(f.severity in (Severity.ADVISORY, Severity.WARNING, Severity.ERROR) for f in report.findings):
+        sentences.append("No setting changes recommended; RF findings below still need review.")
+    else:
+        sentences.append(_no_change_verdict(report, overview=not details))
+    if not details:
+        sentences.append(EVIDENCE_HINT)
+    return " ".join(sentences)
+
+
+def _top_note(notes: Sequence[_Note], pointer: str, width: int | None) -> str | None:
+    """The most severe note (the first of equal severity), whole when it fits `TOP_NOTE_LINES` lines of the result block
+    and cut at a word, with a pointer to the rest, when it does not."""
+    if not notes:
+        return None
+    text = min(notes, key=lambda note: _SEVERITY_ORDER[note.severity]).text
+    if width is None or _fold(_labeled(TOP_NOTE_ROW, text), width).count("\n") < TOP_NOTE_LINES:
+        return text
+    words = text.split(" ")
+    for count in range(len(words) - 1, 0, -1):
+        candidate = f"{' '.join(words[:count])}… ({pointer})"
+        if _fold(_labeled(TOP_NOTE_ROW, candidate), width).count("\n") < TOP_NOTE_LINES:
+            return candidate
+    return f"({pointer})"
+
+
+def _result_block(
+    report: SiteReport,
+    status: SiteStatus,
+    exit_code: int,
+    steps: TrustStepContext,
+    notes: Sequence[_Note],
+    width: int | None,
+    *,
+    details: bool,
+) -> list[str]:
+    """What the run came to, directly after the site header: the counts and what to do next, why the run exits as it
+    does, and the most important note."""
+    rows = [(RESULT_ROW, _result_sentences(report, details=details))]
+    note = exit_note(status, exit_code, steps)
+    if note is not None:
+        rows.append((EXIT_ROW, note))
+    top = _top_note(notes, "see the findings below" if details else "see Notes", width)
+    if top is not None:
+        rows.append((TOP_NOTE_ROW, top))
+    return _header(*rows[0], *rows[1:])
+
+
+# Each column is as wide as its widest value: a band label (`2.4 GHz`), a mode name, the parser's largest power
+# (`40 dBm`) and EIRP (power plus antenna gain, `70 dBm`), `Custom 40 dBm` for the target and the column titles.
+TX_INDENT = 4
+TX_MARK_CELLS = 2
+TX_BAND = 7
+TX_MODE = 6
+TX_SET = 6
+TX_EFFECTIVE = 9
+TX_EIRP = 6
+TX_TARGET = 13
+TX_TARGET_EIRP = 6
+TX_GAPS = 7
+# The access point column takes what the line has left, so a wider column elsewhere fails the width test and does not
+# push a row past the width.
+TX_AP = (
+    WIDTH
+    - (TX_INDENT + TX_MARK_CELLS + TX_GAPS)
+    - (TX_BAND + TX_MODE + TX_SET + TX_EFFECTIVE + TX_EIRP + TX_TARGET + TX_TARGET_EIRP)
+)
+TX_NONE = "none"
+# Left-aligned text columns and right-aligned number columns: the table's cells in order, by width and alignment.
+_TX_COLUMNS: tuple[tuple[int, bool], ...] = (
+    (TX_AP, False),
+    (TX_BAND, False),
+    (TX_MODE, False),
+    (TX_SET, True),
+    (TX_EFFECTIVE, True),
+    (TX_EIRP, True),
+    (TX_TARGET, True),
+    (TX_TARGET_EIRP, True),
+)
+_TX_TITLES = ("Access point", "Band", "Mode", "Set", "Effective", "EIRP", "Mode, set", "EIRP")
+_TX_GROUPS = ("", "", "Now", "", "", "", "Target", "")
+
+
+def _padded(text: str, cells: int, *, right: bool) -> str:
+    gap = " " * max(0, cells - cell_width(text))
+    return gap + text if right else text + gap
+
+
+def _tx_line(mark: str, cells: Sequence[str], *, aligned: bool = True) -> str:
+    body = " ".join(
+        _padded(text, width, right=right and aligned) for text, (width, right) in zip(cells, _TX_COLUMNS, strict=True)
+    )
+    return f"{' ' * TX_INDENT}{mark:<{TX_MARK_CELLS}}{body}".rstrip()
+
+
+def _dbm(value: int | None) -> str:
+    return TX_NONE if value is None else f"{value} dBm"
+
+
+def _effective_eirp(tx: TxSummaryReport) -> int | None:
+    if tx.effective_dbm is None or tx.antenna_gain_dbi is None:
+        return None
+    return tx.effective_dbm + tx.antenna_gain_dbi
+
+
+def _tx_mode(band: BandReport) -> str:
+    return TX_NONE if band.tx.mode is None else band.tx.mode.value.capitalize()
+
+
+def _tx_set(band: BandReport) -> str:
+    tx = band.tx
+    return _dbm(tx.configured_dbm if tx.mode in (None, TxPowerMode.CUSTOM) else None)
+
+
+def _tx_target(band: BandReport, rec: Recommendation | None) -> tuple[str, str]:
+    """The target cell, which keeps the instruction "switch to Custom and set N": `Custom 23 dBm` for a radio that is
+    not Custom now, `23 dBm` for one that is; and the EIRP the target implies."""
+    if rec is None or not rec.is_change:
+        return TX_NONE, TX_NONE
+    target = f"{rec.recommended} dBm" if band.tx.mode is TxPowerMode.CUSTOM else f"Custom {rec.recommended} dBm"
+    return target, _dbm(_target_eirp_dbm(rec, band.tx.antenna_gain_dbi))
+
+
+def _tx_note(band: BandReport, rec: Recommendation | None) -> str | None:
+    """The one line under a row: why the row holds, why it has no recommendation, what it waits for, or that its
+    headroom is unverified."""
+    if rec is None:
+        return MISSING_PRECONDITION.get(band.outcome, NO_RECOMMENDATION)
+    if rec.deferred_by is not None:
+        return _WAITS_FOR[rec.deferred_by]
+    if rec.kind is RecommendationKind.HELD:
+        return f"no change: {safe_text(rec.reason, SENTENCE_MAX)}"
+    if rec.is_change and rec.unverified_headroom:
+        return UNVERIFIED_ROW_NOTE
+    return None
+
+
+def _tx_table(report: SiteReport, label: Callable[[str], str]) -> list[str]:
+    """One row per access point and band, so the numbers of different access points can be compared by eye."""
+    rows: list[str] = []
+    caveat = False
+    for ap in report.aps:
+        for band in ap.bands:
+            rec = {r.setting: r for r in band.recommendations}.get(TX_POWER)
+            tx = band.tx
+            target, target_eirp = _tx_target(band, rec)
+            mark = INFO_MARK if rec is None else KIND_MARK[rec.kind]
+            cells = [
+                _tx_mode(band),
+                _tx_set(band),
+                _dbm(tx.effective_dbm),
+                _dbm(_effective_eirp(tx)),
+                target,
+                target_eirp,
+            ]
+            ap_label = label(ap.name)
+            if cell_width(ap_label) > TX_AP:
+                rows.append(f"{' ' * TX_INDENT}{mark:<{TX_MARK_CELLS}}{ap_label}")
+                rows.append(_tx_line("", ["", band.band.label, *cells]))
+            else:
+                rows.append(_tx_line(mark, [ap_label, band.band.label, *cells]))
+            note = _tx_note(band, rec)
+            if note is not None:
+                rows.append(Sentence(f"{' ' * (TX_INDENT + TX_MARK_CELLS)}{note}"))
+            caveat = caveat or note == UNVERIFIED_ROW_NOTE
+    if not rows:
+        return []
+    header = [_tx_line("", _TX_GROUPS, aligned=False), _tx_line("", _TX_TITLES)]
+    lines = [RULE, "  Transmit Power", RULE, "", *header, *rows, ""]
+    if caveat:
+        lines += [Sentence(f"  {HEADROOM_CAVEAT}"), ""]
     return lines
 
 
@@ -949,7 +1143,7 @@ class _Labels:
 _SEVERITY_ORDER = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.ADVISORY: 2, Severity.INFO: 3}
 
 
-def _summary_findings(report: SiteReport, label: Callable[[str], str]) -> list[str]:
+def _summary_findings(report: SiteReport, label: Callable[[str], str]) -> list[_Note]:
     coverage: dict[tuple[Band | None, tuple[str, str]], Severity] = {}
     overlap: dict[tuple[Band | None, tuple[str, str]], Severity] = {}
     reuse: dict[Band, Finding] = {}
@@ -969,11 +1163,13 @@ def _summary_findings(report: SiteReport, label: Callable[[str], str]) -> list[s
             reuse[finding.band] = finding
         else:
             other.append(finding)
-    lines: list[str] = []
+    lines: list[_Note] = []
     if report.scan.state is ScanState.SKIPPED:
-        lines.append(f"{INFO_MARK} Neighbor RF was not evaluated without a scan.")
+        lines.append(_Note(Severity.INFO, f"{INFO_MARK} Neighbor RF was not evaluated without a scan."))
     elif report.scan.state is ScanState.NOT_CONFIGURED:
-        lines.append(f"{INFO_MARK} Neighbor RF was not evaluated: no neighbor pair is configured.")
+        lines.append(
+            _Note(Severity.INFO, f"{INFO_MARK} Neighbor RF was not evaluated: no neighbor pair is configured.")
+        )
     if report.extended_channel_plan is not None:
         unchanged = [
             plan.band.label
@@ -982,33 +1178,48 @@ def _summary_findings(report: SiteReport, label: Callable[[str], str]) -> list[s
         ]
         if unchanged:
             lines.append(
-                f"{INFO_MARK} Channel plan: no measured improvement on {', '.join(unchanged)} at current widths."
+                _Note(
+                    Severity.INFO,
+                    f"{INFO_MARK} Channel plan: no measured improvement on {', '.join(unchanged)} at current widths.",
+                )
             )
     for band in Band:
         pairs = sorted((pair, severity) for (found_band, pair), severity in coverage.items() if found_band is band)
         if pairs:
             members = ", ".join(f"{label(a)} / {label(b)}" for (a, b), _ in pairs)
-            mark = SEVERITY_MARK[min((s for _, s in pairs), key=_SEVERITY_ORDER.__getitem__)]
-            lines.append(f"{mark} {band.label} coverage/roaming gaps: {members}; verify with clients.")
+            worst = min((s for _, s in pairs), key=_SEVERITY_ORDER.__getitem__)
+            lines.append(
+                _Note(
+                    worst, f"{SEVERITY_MARK[worst]} {band.label} coverage/roaming gaps: {members}; verify with clients."
+                )
+            )
     for band in Band:
         pairs = sorted((pair, severity) for (found_band, pair), severity in overlap.items() if found_band is band)
         if pairs:
             members = ", ".join(f"{label(a)} / {label(b)}" for (a, b), _ in pairs)
-            mark = SEVERITY_MARK[min((s for _, s in pairs), key=_SEVERITY_ORDER.__getitem__)]
-            lines.append(f"{mark} {band.label} channel overlap: {members}.")
+            worst = min((s for _, s in pairs), key=_SEVERITY_ORDER.__getitem__)
+            lines.append(_Note(worst, f"{SEVERITY_MARK[worst]} {band.label} channel overlap: {members}."))
     for band in sorted(reuse, key=lambda value: value.value):
         finding = reuse[band]
-        lines.append(f"{SEVERITY_MARK[finding.severity]} {band.label}: {safe_text(finding.message, SENTENCE_MAX)}")
+        lines.append(
+            _Note(
+                finding.severity,
+                f"{SEVERITY_MARK[finding.severity]} {band.label}: {safe_text(finding.message, SENTENCE_MAX)}",
+            )
+        )
     other.sort(key=lambda finding: _SEVERITY_ORDER[finding.severity])
     for finding in other[:6]:
         band_label = f" {finding.band.label}" if finding.band is not None else ""
         peers = f" [{', '.join(label(peer) for peer in finding.peers)}]" if finding.peers else ""
         lines.append(
-            f"{SEVERITY_MARK[finding.severity]} {label(finding.subject)}{band_label}: "
-            f"{safe_text(finding.message, SENTENCE_MAX)}{peers}"
+            _Note(
+                finding.severity,
+                f"{SEVERITY_MARK[finding.severity]} {label(finding.subject)}{band_label}: "
+                f"{safe_text(finding.message, SENTENCE_MAX)}{peers}",
+            )
         )
     if len(other) > 6:
-        lines.append(f"{INFO_MARK} {len(other) - 6} further findings: run with --details.")
+        lines.append(_Note(Severity.INFO, f"{INFO_MARK} {len(other) - 6} further findings: run with --details."))
     return lines
 
 
@@ -1093,8 +1304,13 @@ def _overview_wlans(report: SiteReport) -> list[str]:
     return lines
 
 
-def _row(mark: str, label: str, value: str) -> str:
-    return f"    {mark} {label:<{LABEL}} {value}"
+def _item(mark: str, label: str, value: str, label_cells: int) -> Row:
+    prefix = f"    {mark} {label:<{label_cells}} "
+    return Row(prefix + value, cell_width(prefix))
+
+
+def _row(mark: str, label: str, value: str) -> Row:
+    return _item(mark, label, value, LABEL)
 
 
 def _overview_channel(band: BandReport, plan: BandChannelPlan | None, assignment: ChannelAssignment | None) -> str:
@@ -1123,48 +1339,15 @@ def _overview_channel(band: BandReport, plan: BandChannelPlan | None, assignment
 def _overview_setting(rec: Recommendation | None, label: str, value: str) -> list[str]:
     if rec is None:
         return [_row(INFO_MARK, label, value)]
-    lines = [_row(KIND_MARK[rec.kind], label, value)]
+    lines: list[str] = [_row(KIND_MARK[rec.kind], label, value)]
     if rec.deferred_by is not None:
         lines.append(f"        {_WAITS_FOR[rec.deferred_by]}")
     return lines
 
 
-def _overview_set_tx(band: BandReport) -> str:
-    """The transmit power as it is set, with the power the radio actually uses behind it."""
-    tx = band.tx
-    if tx.mode is None:
-        setting = f"{tx.configured_dbm} dBm" if tx.configured_dbm is not None else "setting unavailable"
-    elif tx.mode is TxPowerMode.CUSTOM:
-        setting = f"Custom, {tx.configured_dbm} dBm" if tx.configured_dbm is not None else "Custom"
-    else:
-        setting = tx.mode.value.capitalize()
-    effective = f"{tx.effective_dbm} dBm" if tx.effective_dbm is not None else "unavailable"
-    eirp = (
-        f", EIRP {tx.effective_dbm + tx.antenna_gain_dbi} dBm"
-        if tx.effective_dbm is not None and tx.antenna_gain_dbi is not None
-        else ""
-    )
-    return f"{setting} (effective {effective}{eirp})"
-
-
 def _overview_band(band: BandReport, plan: BandChannelPlan | None, assignment: ChannelAssignment | None) -> list[str]:
     recs = {rec.setting: rec for rec in band.recommendations}
-    tx_rec = recs.get(TX_POWER)
     min_rec = recs.get(MIN_RSSI)
-    set_tx = _overview_set_tx(band)
-    if tx_rec is None:
-        tx_value = f"{set_tx}; {MISSING_PRECONDITION.get(band.outcome, NO_RECOMMENDATION)}"
-    elif tx_rec.kind is RecommendationKind.CHANGE:
-        target = (
-            f"{tx_rec.recommended} dBm" if band.tx.mode is TxPowerMode.CUSTOM else f"Custom, {tx_rec.recommended} dBm"
-        )
-        tx_value = f"{set_tx} → {target}{_target_eirp(tx_rec, band.tx.antenna_gain_dbi)}"
-        if tx_rec.unverified_headroom:
-            tx_value += UNVERIFIED_HEADROOM
-    elif tx_rec.kind is RecommendationKind.CONFIRMED:
-        tx_value = set_tx
-    else:
-        tx_value = f"{set_tx}; no change: {safe_text(tx_rec.reason, SENTENCE_MAX)}"
     if min_rec is None:
         min_value = f"{_min_rssi_state_text(band.min_rssi)}; {_min_rssi_missing(band)}"
     else:
@@ -1176,7 +1359,6 @@ def _overview_band(band: BandReport, plan: BandChannelPlan | None, assignment: C
         f"  {band.band.label}",
         _row(INFO_MARK, "Channel Width", width),
         _overview_channel(band, plan, assignment),
-        *_overview_setting(tx_rec, "Transmit Power", tx_value),
         *_overview_setting(min_rec, "Minimum RSSI", min_value),
         "",
     ]
@@ -1239,35 +1421,14 @@ def _overview_plan(report: SiteReport) -> list[str]:
     return lines
 
 
-def _overview_footer(report: SiteReport) -> list[str]:
-    changes, failed, waiting = report.actionable_changes, report.failed_checks, report.waiting_items
-    channel_change = report.extended_channel_plan is not None and report.extended_channel_plan.has_changes
-    lines: list[str] = []
-    if changes or failed:
-        lines.append(
-            Sentence(
-                f"  {changes} pending setting change(s) ({report.pending_tx_changes} transmit power) and {failed} "
-                "failed WLAN check(s). After applying changes, run the tool again."
-            )
-        )
-    if waiting:
-        lines.append(
-            Sentence(f"  {waiting} further item(s) wait for the changes above; run the tool again after applying them.")
-        )
-    if not changes and not failed and not channel_change and not waiting:
-        lines.append(Sentence(_no_change_verdict(report, overview=True)))
-    lines += [Sentence("  Full evidence: run with --details."), ""]
-    return lines
-
-
 def _packed(label: str, items: Sequence[str]) -> list[str]:
-    """`items` joined by commas under `label`, folded between items so no line is wider than the legend width."""
+    """`items` joined by commas under `label`, folded between items so no line is wider than the report width."""
     indent = " " * (2 + len(label) + 1)
     lines: list[str] = []
     current = f"  {label}"
     for position, item in enumerate(items):
         piece = f"{item}," if position < len(items) - 1 else item
-        if len(current) + 1 + len(piece) > LEGEND_WIDTH and current.strip() != label:
+        if cell_width(current) + 1 + cell_width(piece) > WIDTH and current.strip() != label:
             lines.append(current)
             current = indent + piece
         else:
@@ -1282,30 +1443,41 @@ def _legend(*, details: bool) -> list[str]:
     return [*lines, *_packed("Terms:", [f"{short} {long}" for short, long in GLOSSARY.items()]), ""]
 
 
-def render_overview(report: SiteReport, width: int | None = WIDTH, *, steps: TrustStepContext) -> str:
-    """The default text report: the WLANs and the access points laid out like the controller UI, then what the
-    scan found and how complete the data is. `--details` prints the complete report instead."""
+def render_overview(
+    report: SiteReport, width: int | None = WIDTH, *, steps: TrustStepContext, status: SiteStatus, exit_code: int
+) -> str:
+    """The default text report: the result first, the transmit power of every access point in one table, the WLANs and
+    the access points laid out like the controller UI, then what the scan found and how complete the data is.
+    `--details` prints the complete report instead."""
     label = _Labels(report)
+    notes = _summary_findings(report, label)
     lines: list[str] = [""]
     lines += _site_header(report)
+    lines += _result_block(report, status, exit_code, steps, notes, width, details=False)
+    lines += _tx_table(report, label)
     lines += _overview_wlans(report)
     lines += _overview_aps(report)
     lines += _overview_plan(report)
-    findings = _summary_findings(report, label)
-    if findings:
-        lines += ["  Notes:", *(f"    {finding}" for finding in findings), ""]
+    if notes:
+        lines += ["  Notes:", *(f"    {note.text}" for note in notes), ""]
     lines += ["  Data quality:", *(f"    {item}" for item in _summary_evidence(report, label, steps)), ""]
-    lines += _overview_footer(report)
     lines += _legend(details=False)
     if width is None:
         return "\n".join(lines) + "\n"
     return "\n".join(_fold(line, width) for line in lines) + "\n"
 
 
-def render_report(report: SiteReport, width: int | None = WIDTH, *, steps: TrustStepContext) -> str:
-    """The text report; `width` folds longer lines (None keeps every line whole)."""
+def render_report(
+    report: SiteReport, width: int | None = WIDTH, *, steps: TrustStepContext, status: SiteStatus, exit_code: int
+) -> str:
+    """The complete text report: the result first, then the transmit-power table, the environment, the WLANs, the
+    access points and the evidence. `status` and `exit_code` are the site's verdict and the run's exit code, as the
+    result block says them; `width` folds longer lines (None keeps every line whole)."""
+    label = _Labels(report)
     lines: list[str] = [""]
     lines += _site_header(report)
+    lines += _result_block(report, status, exit_code, steps, _summary_findings(report, label), width, details=True)
+    lines += _tx_table(report, label)
     lines += _environment(report)
     for finding in report.site_findings:
         lines.append(_finding_line(finding, "  ", with_subject=True))
@@ -1320,8 +1492,8 @@ def render_report(report: SiteReport, width: int | None = WIDTH, *, steps: Trust
     lines += _channel_plan(report)
     if report.unparsable:
         for device in report.unparsable:
-            label = safe_text(device.name) if device.name is not None else (device.mac or "unknown device")
-            lines.append(f"  {ERROR_MARK} {label}: not usable ({safe_text(device.reason, SENTENCE_MAX)})")
+            unusable = safe_text(device.name) if device.name is not None else (device.mac or "unknown device")
+            lines.append(f"  {ERROR_MARK} {unusable}: not usable ({safe_text(device.reason, SENTENCE_MAX)})")
         lines.append("")
     # One problem per line: the block is split before folding, or the fold would run it into a paragraph.
     lines += render_problems(report.field_problems).rstrip("\n").splitlines()
@@ -1334,24 +1506,26 @@ def render_report(report: SiteReport, width: int | None = WIDTH, *, steps: Trust
     return "\n".join(_fold(line, width) for line in lines) + "\n"
 
 
-class Sentence(str):
-    """A line of running text. `_fold` continues it under its own first column; any other line is an item and
-    continues past its opener."""
-
-    __slots__ = ()
-
-
-_VALUE_COLUMN = re.compile(r"  +(?=\S)")
+_BLANK_RUNS = re.compile(r"([\t\n\x0b\x0c\r ]+)")
 _COMMAND_SPAN = re.compile(rf"`{re.escape(PROGRAM)} [^`]*`")
+_UNIT_WORD = re.compile(r"(?:dBm|dBi|dB|MHz|GHz|Mbps|%|s)(?!\w)")
+
+
+def _holds_together(line: str, start: int, end: int) -> bool:
+    """The blank run `line[start:end]` stays whole when a break there would part a number from its unit (`24 dBm`) or
+    a pair from its separator (`AP-3 / AP-4`: the slash leads the continuation, never ends the line)."""
+    if start > 0 and line[start - 1].isdigit() and _UNIT_WORD.match(line, end):
+        return True
+    return start >= 2 and line[start - 1] == "/" and line[start - 2].isspace()
 
 
 def _glue_marks(line: str) -> tuple[str, list[str]]:
     """Folding must never break before a report mark: a name like `x ✗ Minimum RSSI` would otherwise open a
     continuation line exactly like a check line. Every blank run whose first visible character (blanks,
-    invisible leaders and combining marks skipped, as in `safe_line_start`) is a mark becomes NUL for the
-    wrap — NUL never survives `safe_text` — and `_unglue` restores the original blanks afterwards. A command the
-    report prints for a person to paste (a span in backticks that starts with the program) is
-    never folded: a line break inside a quoted path would name another file."""
+    invisible leaders and combining marks skipped, as in `safe_line_start`) is a mark, and every run that
+    `_holds_together`, becomes NUL for the wrap — NUL never survives `safe_text` — and `_chunks` restores the
+    original blanks. A command the report prints for a person to paste (a span in backticks that starts with the
+    program) is never folded: a line break inside a quoted path would name another file."""
     glued: list[str] = []
     blanks: list[str] = []
     command_blanks = {
@@ -1375,7 +1549,7 @@ def _glue_marks(line: str) -> tuple[str, list[str]]:
         while end < len(line) and hides_nothing(line[end]):
             end += 1
         run = line[index:end]
-        if end < len(line) and line[end] in REPORT_MARKS:
+        if end < len(line) and (line[end] in REPORT_MARKS or _holds_together(line, index, end)):
             blanks.extend(char for char in run if char.isspace())
             run = "".join("\x00" if char.isspace() else char for char in run)
         glued.append(run)
@@ -1383,32 +1557,42 @@ def _glue_marks(line: str) -> tuple[str, list[str]]:
     return "".join(glued), blanks
 
 
-def _unglue(folded: str, blanks: list[str]) -> str:
+def _chunks(line: str) -> list[str]:
+    """The words and the blank runs of `line`, in order, with the blanks `_glue_marks` held back put in again."""
+    glued, blanks = _glue_marks(line)
     restored = iter(blanks)
-    return "".join(next(restored) if char == "\x00" else char for char in folded)
+    return [
+        "".join(next(restored) if char == "\x00" else char for char in part)
+        for part in _BLANK_RUNS.split(glued)
+        if part
+    ]
 
 
 def _fold(line: str, width: int) -> str:
-    """A line longer than `width` continues on the next line under its value column (a label or mark
-    padded to a column, as in the check, recommendation and environment lines) or, without one, two
-    columns past its leading whitespace — so the continuation can never be mistaken for a new item — and at
-    its leading whitespace for a `Sentence`. Width counts code points, not terminal cells: a line overruns the
-    width on screen by up to one column for every East Asian wide character on it. A word longer than the width
-    (a name of 128 characters) stays whole, so its line overruns: the reader pastes a name back into a command. A
-    double space inside a name is taken for the value column; the `width // 2` guard keeps such a continuation in the
-    left half."""
-    if len(line) <= width:
+    """A line wider than `width` terminal cells continues on the next line under its value column when it is a `Row`,
+    at its own leading whitespace when it is a `Sentence` and two columns past its leading whitespace otherwise — so a
+    continuation can never be mistaken for a new item. A word wider than the room stays whole, so its line overruns:
+    the reader pastes a name back into a command."""
+    if cell_width(line) <= width:
         return line
     indent = len(line) - len(line.lstrip(" "))
-    mark = line[indent:].split(" ", 1)[0]
-    column = _VALUE_COLUMN.search(line, indent + len(mark))
-    hanging = " " * (
-        column.end()
-        if column is not None and column.end() < width // 2
-        else indent + (0 if isinstance(line, Sentence) else 2)
-    )
-    glued, blanks = _glue_marks(line)
-    folded = textwrap.fill(
-        glued, width=width, subsequent_indent=hanging, break_long_words=False, break_on_hyphens=False
-    )
-    return _unglue(folded, blanks)
+    hanging = line.column if isinstance(line, Row) else indent + (0 if isinstance(line, Sentence) else 2)
+    chunks = _chunks(line)
+    chunks.reverse()
+    lines: list[str] = []
+    while chunks:
+        room = width - hanging if lines else width
+        if lines and not chunks[-1].strip():
+            chunks.pop()
+        taken: list[str] = []
+        used = 0
+        while chunks and used + cell_width(chunks[-1]) <= room:
+            used += cell_width(chunks[-1])
+            taken.append(chunks.pop())
+        if chunks and not any(part.strip() for part in taken):
+            taken.append(chunks.pop())
+        if taken and not taken[-1].strip():
+            taken.pop()
+        if taken:
+            lines.append((" " * hanging if lines else "") + "".join(taken))
+    return "\n".join(lines)
