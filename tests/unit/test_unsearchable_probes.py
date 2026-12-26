@@ -150,6 +150,7 @@ def test_without_a_home_directory_an_xdg_variable_still_gives_the_default_and_it
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     assert cli.main(["run"]) == ExitCode.CONFIG
     assert capsys.readouterr().err == (
+        "  reading the configuration...\n"
         f"unifiwifioptimizer: error: {tmp_path / 'xdg' / 'unifiwifioptimizer' / 'config.yaml'}: "
         "not found; `unifiwifioptimizer init` creates it\n"
     )
@@ -161,6 +162,7 @@ def test_without_a_home_directory_and_without_xdg_the_error_names_the_variables_
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     assert cli.main(["run"]) == ExitCode.CONFIG
     assert capsys.readouterr().err == (
+        "  reading the configuration...\n"
         "unifiwifioptimizer: error: home directory: cannot be determined (no HOME and no passwd entry); "
         "set HOME or XDG_CONFIG_HOME\n"
     )
@@ -192,5 +194,6 @@ def test_an_unknown_user_in_a_path_is_a_configuration_error(capsys: pytest.Captu
     assert str(exc.value) == f"{unknown}: cannot expand ~ (no such user or no home directory)"
     assert cli.main(["--config-file", str(unknown), "run"]) == ExitCode.CONFIG
     assert capsys.readouterr().err == (
+        "  reading the configuration...\n"
         f"unifiwifioptimizer: error: {unknown}: cannot expand ~ (no such user or no home directory)\n"
     )

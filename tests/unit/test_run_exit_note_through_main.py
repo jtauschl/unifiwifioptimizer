@@ -134,9 +134,10 @@ def test_the_exit_row_of_every_site_says_the_code_main_returns(
     captured = capsys.readouterr()
     printed = exit_notes(captured.out)
     assert printed == notes
-    for line in captured.err.splitlines():
+    lines = [line for line in captured.err.splitlines() if not line.startswith("  ")]
+    for line in lines:
         assert [int(n) for n in EXIT_NUMBER.findall(line)] == [int(code)], line
-    assert bool(captured.err) is (code is not ExitCode.OK)
+    assert bool(lines) is (code is not ExitCode.OK)
     for note in printed.values():
         if code is ExitCode.OK:
             assert note is None

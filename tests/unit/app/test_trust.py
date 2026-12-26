@@ -34,14 +34,21 @@ from unifiwifioptimizer.domain.models import (
     UserGroup,
     WlanConfig,
 )
+from unifiwifioptimizer.ports.progress import Phase
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
+
+
+class NoProgress:
+    def phase_started(self, phase: Phase, subject: str | None) -> None:
+        pass
 
 
 def trust(*args: Any, **kwargs: Any) -> TrustReport:
     """`trust_host_keys` with the reporter most tests do not look at."""
     kwargs.setdefault("report", lambda result: None)
     kwargs.setdefault("commands", PLAIN)
+    kwargs.setdefault("progress", NoProgress())
     return trust_host_keys(*args, **kwargs)
 
 
@@ -440,7 +447,7 @@ def test_the_reporter_sees_every_result_as_it_happens_and_the_report_holds_the_s
     reported: list[TrustResult] = []
     report = trust_host_keys(
         FixtureApi(), cfg, MemoryStore(), "default", [], assume_yes=False, accept_unverified=False,
-        confirm=lambda q: False, report=reported.append, commands=PLAIN,
+        confirm=lambda q: False, report=reported.append, commands=PLAIN, progress=NoProgress(),
             scan=lambda address, port, key_type: [],
     )  # fmt: skip
     assert [r.ap_name for r in reported] == ["AP-1", "AP-2", "Gone"]
@@ -509,3 +516,24 @@ def test_the_trust_command_passes_the_options_of_the_invocation_to_the_steps_it_
     (result,) = report.results
     assert result.outcome is TrustOutcome.FAILED
     assert "`unifiwifioptimizer trust-host-keys --site default --known-hosts=/kh`" in result.next_step
+
+
+def test_the_trust_command_announces_the_host_key_check_and_each_access_point_it_reads() -> None:
+    events: list[tuple[Phase | str, str | None]] = []
+
+    class Recording:
+        def phase_started(self, phase: Phase, subject: str | None) -> None:
+            events.append((phase, subject))
+
+    def keyscan(address: str, port: int, key_type: str | None) -> list[Any]:
+        events.append(("scan", None))
+        return []
+
+    cfg = loaded({"ssh": {}, "neighbors": {"AP-1": ["AP-2", "Gone"]}})
+    trust(
+        FixtureApi(), cfg, MemoryStore(), "default", [], assume_yes=False, accept_unverified=False,
+        confirm=lambda q: False, progress=Recording(), scan=keyscan,
+    )  # fmt: skip
+    assert events == [
+        (Phase.HOST_KEYS, None), (Phase.KEYSCAN, "AP-1"), ("scan", None), (Phase.KEYSCAN, "AP-2"), ("scan", None)
+    ]  # fmt: skip

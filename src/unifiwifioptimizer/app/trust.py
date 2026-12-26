@@ -45,6 +45,7 @@ from unifiwifioptimizer.domain.hostkeys import (
 from unifiwifioptimizer.domain.models import AccessPoint, Mac
 from unifiwifioptimizer.domain.scan import ScanTarget, ap_said
 from unifiwifioptimizer.ports.controller import ControllerApi
+from unifiwifioptimizer.ports.progress import Phase, PhaseProgress
 from unifiwifioptimizer.report.safe_text import bounded_path
 
 Address = IPv4Address | IPv6Address
@@ -451,6 +452,7 @@ def trust_host_keys(
     confirm: Confirm,
     report: Callable[[TrustResult], None],
     commands: PrintedCommands,
+    progress: PhaseProgress,
     scan: Keyscan = default_keyscan,
 ) -> TrustReport:
     """Every result is reported as it happens, so an interruption later in the loop leaves the record of what was
@@ -479,6 +481,7 @@ def trust_host_keys(
         commands=commands,
     )
     results: list[TrustResult] = []
+    progress.phase_started(Phase.HOST_KEYS, None)
     for name in names:
         ap = by_name.get(name)
         if ap is None:
@@ -492,6 +495,7 @@ def trust_host_keys(
             )
         else:
             subject = subject_for(site.id, site_config, origin, ap)
+            progress.phase_started(Phase.KEYSCAN, name)
             result = apply_decision(subject, inspect_access_point(subject, writer, scan), writer, policy)
         report(result)
         results.append(result)
@@ -519,11 +523,14 @@ def check_host_keys(
     writer: KnownHostsWriter,
     policy: TrustPolicy,
     report: Callable[[TrustResult], None],
+    progress: PhaseProgress,
     scan: Keyscan = default_keyscan,
 ) -> None:
     """The questions a scanning `run` asks before its first scan. Every result except "already stored" is
     reported; a refusal or a decline changes nothing and the scan then reports the access point as it always did."""
+    progress.phase_started(Phase.HOST_KEYS, None)
     for subject in subjects:
+        progress.phase_started(Phase.KEYSCAN, subject.name)
         result = apply_decision(subject, inspect_access_point(subject, writer, scan), writer, policy)
         if result.outcome is not TrustOutcome.ALREADY_STORED:
             report(result)

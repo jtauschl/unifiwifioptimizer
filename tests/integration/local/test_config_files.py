@@ -153,18 +153,19 @@ def test_the_location_choice_keeps_an_unsearchable_default_instead_of_raising(
 
 
 @pytest.mark.parametrize(
-    ("argv", "message"),
+    ("argv", "before", "message"),
     [
-        (["run"], "{dir}: cannot open directory (Permission denied)"),
-        (["init"], "{dir}/config.yaml: cannot check whether it exists (Permission denied)"),
-        (["config", "--profiles"], "{dir}/profiles.yaml: cannot open (Permission denied)"),
+        (["run"], "  reading the configuration...\n", "{dir}: cannot open directory (Permission denied)"),
+        (["init"], "", "{dir}/config.yaml: cannot check whether it exists (Permission denied)"),
+        (["config", "--profiles"], "", "{dir}/profiles.yaml: cannot open (Permission denied)"),
     ],
 )
 def test_commands_report_an_unsearchable_default_directory_with_exit_3_not_a_traceback(
-    unsearchable_default: Path, capsys: pytest.CaptureFixture[str], argv: list[str], message: str
+    unsearchable_default: Path, capsys: pytest.CaptureFixture[str], argv: list[str], before: str, message: str
 ) -> None:
     assert cli.main(argv) == ExitCode.CONFIG
-    assert capsys.readouterr().err == f"unifiwifioptimizer: error: {message.format(dir=unsearchable_default)}\n"
+    error = f"unifiwifioptimizer: error: {message.format(dir=unsearchable_default)}\n"
+    assert capsys.readouterr().err == before + error
 
 
 def test_missing_file_size_cap_and_encoding(private_dir: Path) -> None:

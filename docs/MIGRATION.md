@@ -170,7 +170,7 @@ No configuration change is needed.
 
 ## Output and failures
 
-- The report is plain text without the 0.4.x color codes in files and pipes; the check marks are colored only on a
-  terminal. Use `--json` where a script reads the result.
+- The report is plain text without the 0.4.x color codes in files and pipes; the check marks that ask for action are bold only
+  on a terminal. Use `--json` where a script reads the result.
 - 0.5.0 reads `apgroups`, `networkconf`, `usergroup` and `setting` in addition to the endpoints 0.4.x read. A failing
   endpoint aborts the run with exit code 1; the error text names it. Fix the cause, then run again.

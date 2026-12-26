@@ -51,7 +51,7 @@ def test_a_run_without_a_configured_site_names_the_config_command_of_the_run(
 def test_init_names_the_config_command_of_the_file_it_wrote(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli, "run_init", lambda path: path)
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: path)
     assert cli.main(["--config-file", CONFIG, "init"]) == ExitCode.OK
     assert (
         f"wrote {CONFIG} (mode 0600); `{PROGRAM_WITH_CONFIG} config <site-id>` prints the skeleton of a site to "
@@ -65,7 +65,7 @@ def test_init_names_the_config_command_of_the_file_it_wrote(
 def test_init_shows_the_written_path_only_through_safe_text(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli, "run_init", lambda path: path)
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: path)
     assert cli.main(["--config-file", "/tmp/a\x1b[2Jb.yaml", "init"]) == ExitCode.OK
     err = capsys.readouterr().err
     assert (
@@ -77,7 +77,7 @@ def test_init_cuts_the_written_path_before_the_command_and_names_the_withheld_op
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     long_path = "/uwo/" + "d" * 1900 + ".yaml"
-    monkeypatch.setattr(cli, "run_init", lambda path: path)
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: path)
     assert cli.main(["--config-file", long_path, "init"]) == ExitCode.OK
     (line,) = capsys.readouterr().err.splitlines()
     assert line.startswith("unifiwifioptimizer: wrote /uwo/ddd") and "…" in line and len(line) < 600
@@ -127,7 +127,7 @@ def test_a_run_that_asks_about_host_keys_builds_the_gate_with_the_commands_of_th
 ) -> None:
     seen: list[object] = []
 
-    def fake_gate(args: object, environ: object, commands: object) -> None:
+    def fake_gate(args: object, environ: object, commands: object, progress: object) -> None:
         seen.append(commands)
 
     patch_config(monkeypatch, configured({}), FixtureApi())

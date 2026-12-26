@@ -36,7 +36,9 @@ EXIT_CODES: dict[ExitCode, ExitCodeDoc] = {
     ExitCode.TLS: ExitCodeDoc("TLS", "the TLS policy refused the controller connection"),
     ExitCode.HOST_KEY: ExitCodeDoc("host keys", "a host key blocked an access point"),
     ExitCode.PARTIAL: ExitCodeDoc("partial", "the report exists, but a finding says what is missing"),
-    ExitCode.ENVIRONMENT: ExitCodeDoc("environment", "a needed tool is missing or too old, or setup input ended early"),
+    ExitCode.ENVIRONMENT: ExitCodeDoc(
+        "environment", "tool missing or too old, or setup could not ask or its input ended early"
+    ),
     ExitCode.INTERRUPTED: ExitCodeDoc("interrupted", "Ctrl-C"),
 }
 

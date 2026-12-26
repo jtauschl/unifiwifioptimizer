@@ -94,7 +94,7 @@ For a complete step-by-step example, see [docs/WALKTHROUGH.md](https://github.co
    unifiwifioptimizer controller-fingerprint --url https://unifi.example.com
    ```
 
-   Then create the configuration file. `init` asks for the controller URL, the API key and the certificate fingerprint (empty for a certificate that chains to a public root), and writes `~/.config/unifiwifioptimizer/config.yaml` with mode `0600`. It never overwrites an existing file:
+   Then create the configuration file. `init` asks for the controller URL, the API key and the certificate fingerprint (empty for a certificate that chains to a public root), and writes `~/.config/unifiwifioptimizer/config.yaml` with mode `0600`. It never overwrites an existing file. Its questions go to stderr; when stdin is not a terminal, it reads the three answers from stdin, one per line, without asking:
 
    ```bash
    unifiwifioptimizer init
@@ -150,7 +150,7 @@ unifiwifioptimizer [--version] [--config-file PATH] [--dump-api DIR] [--profiles
 | `sites` | list the sites the controller exposes |
 | `site <site>` | show one site's access points and WLANs |
 | `config <site>` / `config --profiles` | print a configuration skeleton for a site, or the effective WLAN profiles |
-| `init` | create the configuration file interactively; never overwrites an existing one |
+| `init` | create the configuration file from three answers; never overwrites an existing one |
 | `controller-fingerprint [--url URL]` | print the controller's TLS certificate fingerprint for pinning |
 | `trust-host-keys --site ID [--ap NAME]... [--yes] [--accept-unverified] [--known-hosts PATH]` | record the access points' SSH host keys after verifying them |
 
@@ -170,7 +170,7 @@ unifiwifioptimizer run --details          # full WLAN, RF and per-radio evidence
 
 `--no-scan` is the natural first run: it needs no SSH access and no stored host keys. A scanning run needs the access points' host keys (the question in a terminal, or `trust-host-keys` first) and OpenSSH 8.4 or newer on the host. In a terminal, a scanning run first checks the host key of each access point it will scan, with one key-type probe for a stored key that still matches and a full key scan for a missing or changed one; an access point that does not answer delays the start by up to a minute. By default scans run site after site and access point after access point (`ssh.scan_concurrency` allows more at once); an access point the controller reports as disconnected is not contacted.
 
-The text report starts with its result, then lists the transmit power of every access point and band in one table, the WLANs with their settings as the controller UI shows them, every access point's radios (channel width, channel, Minimum RSSI), the RF notes and the gaps in the evidence. `--details` prints the complete report, including every neighbor reading and RF assumption. `--json` keeps its schema and is not affected by `--details`. An interactive terminal shows scan progress on one updating stderr line; redirected output shows only site milestones and failures.
+The text report starts with its result, then lists the transmit power of every access point and band in one table, the WLANs with their settings as the controller UI shows them, every access point's radios (channel width, channel, Minimum RSSI), the RF notes and the gaps in the evidence. `--details` prints the complete report, including every neighbor reading and RF assumption. `--json` keeps its schema and is not affected by `--details`. Stderr names each step before it starts (reading the configuration and each site, checking `ssh` and host keys); an interactive terminal also shows scan progress on one updating line, which redirected output leaves out.
 
 `--extended` evaluates 2.4 and 5 GHz channel assignments jointly from the scans already made. It reports the residual own-AP overlap and the data gaps, and says when the evidence is too incomplete to propose channels. The result is a candidate based on AP-to-AP beacon readings, not a throughput or airtime prediction, and it never changes a controller setting. A proposed channel move belongs to the complete site-wide plan: apply the channel assignments, then run the tool again before using power or Minimum RSSI advice on that band. After a transmit-power change, run it again before setting Minimum RSSI from the newly observed effective power. An Auto radio assigned its observed channel must be pinned to that channel to keep a proposed layout. With `--no-scan`, both band plans are reported as unavailable.
 
@@ -199,7 +199,7 @@ Part of the public contract; scripts may branch on them.
 | 4 | TLS | the controller connection was refused by the TLS policy |
 | 5 | host keys | `run`: a scanning site had no verifiable access point and a host key (not stored, or changed) was the reason; one stderr line per such site names each failure and its step (`unifiwifioptimizer trust-host-keys --site <id>`; for a changed key find out why first); the text report prints the same step (for a key that is not stored without the check: run again in a terminal); after `run` checked the host keys in a terminal, this line and the report's step at any exit code point to the lines above for a key that was refused and name the command for a declined one; a command a step names is complete, with the options of the run (see the global options above). `trust-host-keys`: an access point could not be handled |
 | 6 | partial | the report exists, but a finding says what is missing: an access point unparsable, not on the controller or sharing its name with another, a scan that failed, a band that was empty, failed or down; one stderr line per such site names its reasons (`exit 6: site <id>: partial result (…)`), except in a run that exits 5 |
-| 7 | environment | `run`: `ssh`, `ssh-keyscan` or the askpass helper missing, or `ssh` not 8.4 or newer (`ssh -V` is checked after the configuration and profiles are read and the sites are chosen, before the scan password check and any controller request, and only when a site scans; `ssh-keyscan` when the host-key check probes an access point, in a terminal run or in `trust-host-keys`; the helper when a scan reaches an access point with a stored key); `trust-host-keys`: `ssh-keyscan` not found; `init`: its input ends before the setup is finished, for example without a terminal |
+| 7 | environment | `run`: `ssh`, `ssh-keyscan` or the askpass helper missing, or `ssh` not 8.4 or newer (`ssh -V` is checked after the configuration and profiles are read and the sites are chosen, before the scan password check and any controller request, and only when a site scans; `ssh-keyscan` when the host-key check probes an access point, in a terminal run or in `trust-host-keys`; the helper when a scan reaches an access point with a stored key); `trust-host-keys`: `ssh-keyscan` not found; `init`: it could not ask (stdin is a terminal and stderr is not, or the terminal cannot hide the API key) or its input ends before the setup is finished |
 | 130 | interrupted | Ctrl-C |
 <!-- exit-codes:end -->
 

@@ -8,6 +8,7 @@ from pathlib import Path, PurePath
 
 import pytest
 
+from tests.unit.app.test_trust import NoProgress
 from tests.unit.printed import PLAIN
 from unifiwifioptimizer.adapters.ssh.hostkeys import (
     Expectation,
@@ -334,7 +335,7 @@ def test_the_run_gate_reports_every_result_except_already_stored() -> None:
     check_host_keys(
         [subject(), second], store,
         TrustPolicy(assume_yes=False, accept_unverified=False, confirm=confirm, commands=PLAIN),
-        lambda result: reported.append(f"{result.ap_name}:{result.outcome}"), scan,
+        lambda result: reported.append(f"{result.ap_name}:{result.outcome}"), NoProgress(), scan,
     )  # fmt: skip
     assert reported == ["AP-2:stored"] and len(answers) == 1 and answers[0].kind is PromptKind.NEW_UNVERIFIED
 
@@ -345,9 +346,28 @@ def test_a_decline_in_the_run_gate_changes_nothing() -> None:
     check_host_keys(
         [subject()], store,
         TrustPolicy(assume_yes=False, accept_unverified=False, confirm=lambda p: False, commands=PLAIN),
-        lambda result: reported.append(str(result.outcome)), Scans([], [cand(1)]),
+        lambda result: reported.append(str(result.outcome)), NoProgress(), Scans([], [cand(1)]),
     )  # fmt: skip
     assert reported == ["declined"] and store.rows == [] and store.writes == []
+
+
+def test_the_run_gate_names_each_access_point_before_it_reads_its_key() -> None:
+    events: list[str] = []
+
+    class Recording:
+        def phase_started(self, phase: object, name: str | None) -> None:
+            events.append(f"{phase}:{name}")
+
+    def scan(address: object, port: int, key_type: str | None) -> Sequence[HostKeyCandidate]:
+        events.append("scan")
+        return []
+
+    check_host_keys(
+        [subject()], Memory(),
+        TrustPolicy(assume_yes=False, accept_unverified=False, confirm=lambda p: False, commands=PLAIN),
+        lambda result: None, Recording(), scan,
+    )  # fmt: skip
+    assert events[:3] == ["host_keys:None", "keyscan:AP-1", "scan"]
 
 
 # --- the question on no basis: kind, warning lines, the unattended answer --------------------------------------------

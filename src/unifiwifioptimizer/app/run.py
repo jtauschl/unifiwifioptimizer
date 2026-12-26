@@ -28,7 +28,7 @@ from unifiwifioptimizer.domain.run_status import RunVerdict, SiteStatus
 from unifiwifioptimizer.domain.scan import NoScanConfigured, ScanFailureKind, ScanInput, ScanSkipped, ScanTarget
 from unifiwifioptimizer.ports.clock import Clock
 from unifiwifioptimizer.ports.controller import ControllerApi
-from unifiwifioptimizer.ports.progress import Progress
+from unifiwifioptimizer.ports.progress import Phase, Progress
 from unifiwifioptimizer.ports.scanner import Scanner
 from unifiwifioptimizer.report.safe_text import bounded_repr
 
@@ -146,11 +146,13 @@ def run_analysis(
     scanning_sites = [s for s in selected if s.scans and not skip_scan]
     if scanning_sites:
         if environment_check is not None:
+            progress.phase_started(Phase.ENVIRONMENT, None)
             environment_check()
         require_scan_passwords(loaded, scanning_sites)
     # Every site resolved and read before anything is contacted over SSH.
     prepared: list[_Prepared] = []
     for site_cfg in selected:
+        progress.phase_started(Phase.READING_SITE, site_cfg.id)
         site = resolve_site(api, site_cfg.id)
         snapshot = build_snapshot(api, site, clock, with_clients)
         # The shared-name rule is a property of the configuration, so it holds for a site that does not scan too.

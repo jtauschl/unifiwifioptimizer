@@ -35,12 +35,13 @@ from unifiwifioptimizer.app.trust import (
     check_host_keys,
     trust_host_keys,
 )
+from unifiwifioptimizer.cli.console import console
 from unifiwifioptimizer.cli.error_line import error_line
 from unifiwifioptimizer.cli.exit_codes import SUBCOMMAND_EXITS, ExitCode, epilog
 from unifiwifioptimizer.cli.init_command import run_init
 from unifiwifioptimizer.cli.printed import printed_commands
 from unifiwifioptimizer.cli.progress import StderrProgress
-from unifiwifioptimizer.cli.prompt import can_ask, terminal_confirm
+from unifiwifioptimizer.cli.prompt import can_ask, init_prompts, terminal_confirm
 from unifiwifioptimizer.config.load import LoadedConfig, load_config
 from unifiwifioptimizer.config.loader import expand_user
 from unifiwifioptimizer.config.locations import ConfigLocation, default_config_path, resolve_config_location
@@ -58,11 +59,12 @@ from unifiwifioptimizer.domain.errors import (
 from unifiwifioptimizer.domain.fingerprints import format_fingerprint
 from unifiwifioptimizer.domain.run_status import RunVerdict
 from unifiwifioptimizer.domain.scan import TrustStepContext
-from unifiwifioptimizer.report.color import colorize, wants_color
+from unifiwifioptimizer.ports.progress import Phase
 from unifiwifioptimizer.report.exit_note import host_key_sentence
 from unifiwifioptimizer.report.json import render_json
 from unifiwifioptimizer.report.safe_text import bounded_path, safe_text
 from unifiwifioptimizer.report.skeleton import render_skeleton
+from unifiwifioptimizer.report.style import emphasize, wants_emphasis
 from unifiwifioptimizer.report.text import render_overview, render_report, render_site, render_sites
 
 SUBCOMMAND_HELP: dict[str, str] = {
@@ -70,7 +72,7 @@ SUBCOMMAND_HELP: dict[str, str] = {
     "sites": "list the sites the controller exposes",
     "site": "show one site's access points and WLANs",
     "config": "print a configuration skeleton for a site",
-    "init": "create a configuration file interactively",
+    "init": "create a configuration file from three answers",
     "controller-fingerprint": "print the controller's TLS certificate fingerprint for pinning",
     "trust-host-keys": "record the access points' SSH host keys after verifying them",
 }
@@ -281,17 +283,18 @@ def _print_lines(text: str) -> None:
 
 def _init(args: argparse.Namespace) -> ExitCode:
     # Never the legacy file: `init` creates a configuration and must not point at, or invite deleting, an old one.
+    target = expand_user(args.config_file) if args.config_file is not None else default_config_path()
+    prompt, secret_prompt = init_prompts()
     try:
-        path = run_init(expand_user(args.config_file) if args.config_file is not None else default_config_path())
+        path = run_init(target, prompt=prompt, secret_prompt=secret_prompt)
     except EOFError:
         raise ToolEnvironmentError(
-            "the input of init ended before the setup was finished; run it in a terminal"
+            "the input of init ended before the setup was finished; give all three answers"
         ) from None
-    print(
+    console.line(
         f"{PROGRAM}: wrote {bounded_path(str(path))} (mode 0600); "
         f"{_commands(args).config('<site-id>')} prints the skeleton of a site to "
-        "append to it",
-        file=sys.stderr,
+        "append to it"
     )
     return ExitCode.OK
 
@@ -304,10 +307,9 @@ def _controller_fingerprint(args: argparse.Namespace) -> ExitCode:
         host, port = controller.host, controller.port
     digest = observe_fingerprint(host, port)
     print(format_fingerprint(digest))
-    print(
+    console.line(
         f"{PROGRAM}: this is what {host}:{port} presented right now (trust on first use); "
-        "compare it against the controller's own certificate view before pinning it as controller.cert_fingerprint",
-        file=sys.stderr,
+        "compare it against the controller's own certificate view before pinning it as controller.cert_fingerprint"
     )
     return ExitCode.OK
 
@@ -319,19 +321,24 @@ def _trust_host_keys(args: argparse.Namespace) -> ExitCode:
     _warn_legacy(loaded)
     client, _ = _client(loaded, args, commands)
     writer = KnownHostsWriter(store)
+
+    def show(result: TrustResult) -> None:
+        # The result is on stdout; a question left open on stderr ends first.
+        console.end_line()
+        print(_result_line(result), flush=True)
+
     report = trust_host_keys(
         client, loaded, writer, args.site, args.ap,
         assume_yes=args.yes, accept_unverified=args.accept_unverified, confirm=terminal_confirm,
-        report=lambda result: print(_result_line(result), flush=True),
-        commands=commands,
+        report=show,
+        commands=commands, progress=StderrProgress(),
     )  # fmt: skip
     failed = sum(1 for result in report.results if result.outcome is TrustOutcome.FAILED)
     if failed:
         noun = "access point" if failed == 1 else "access points"
-        print(
+        console.line(
             f"{PROGRAM}: exit {int(ExitCode.HOST_KEY)}: site {safe_text(report.site_id)}: {failed} {noun} failed; the "
-            "result lines name each reason and its next step",
-            file=sys.stderr,
+            "result lines name each reason and its next step"
         )
     return ExitCode.HOST_KEY if report.failed else ExitCode.OK
 
@@ -348,7 +355,7 @@ def _result_line(result: TrustResult) -> str:
 
 
 def _host_key_gate(
-    args: argparse.Namespace, environ: Mapping[str, str], commands: PrintedCommands
+    args: argparse.Namespace, environ: Mapping[str, str], commands: PrintedCommands, progress: StderrProgress
 ) -> Callable[[Sequence[TrustSubject]], None]:
     """The questions a scanning `run` asks before its first scan; the answers come from the terminal only. The store
     path is resolved and judged when the gate runs, which only a scanning site causes, so a run that scans nothing
@@ -362,9 +369,8 @@ def _host_key_gate(
 
     def gate(subjects: Sequence[TrustSubject]) -> None:
         writer = KnownHostsWriter(_known_hosts_path(args, environ))
-        print(f"{PROGRAM}: checking host keys...", file=sys.stderr)
         check_host_keys(
-            subjects, writer, policy, lambda result: print(f"{PROGRAM}: {_result_line(result)}", file=sys.stderr)
+            subjects, writer, policy, lambda result: console.line(f"{PROGRAM}: {_result_line(result)}"), progress
         )
 
     return gate
@@ -376,12 +382,11 @@ def _warn_legacy(loaded: LoadedConfig) -> None:
 
 def _warn_legacy_location(location: ConfigLocation) -> None:
     if location.legacy:
-        print(
+        console.line(
             f"{PROGRAM}: reading the legacy configuration at {bounded_path(str(location.path))}; "
             f"move it to {bounded_path(str(default_config_path()))} "
             "and keep it private (chmod 600) before you uninstall 0.4.x, whose uninstaller deletes the old directory "
-            "(a profiles.yaml in the legacy directory is not read)",
-            file=sys.stderr,
+            "(a profiles.yaml in the legacy directory is not read)"
         )
 
 
@@ -395,13 +400,14 @@ def _run(args: argparse.Namespace) -> ExitCode:
     commands = _commands(args)
     if args.known_hosts is not None:
         _known_hosts_path(args, os.environ)
+    progress = StderrProgress()
+    progress.phase_started(Phase.CONFIG, None)
     loaded = load_config(args.config_file, commands)
     _warn_legacy(loaded)
     profiles = load_profiles(args.profiles_file, loaded.location).profiles
     client, dump = _client(loaded, args, commands)
     # One environment for the version check and the scans, so `ssh -V` judges the `ssh` the scan will run.
     environ = dict(os.environ)
-    progress = StderrProgress()
     try:
         result = run_analysis(
             loaded,
@@ -418,7 +424,7 @@ def _run(args: argparse.Namespace) -> ExitCode:
             extended=args.extended,
             tool_version=__version__,
             environment_check=lambda: _check_environment(args, environ),
-            host_key_gate=_host_key_gate(args, environ, commands) if _can_ask_host_keys(args) else None,
+            host_key_gate=_host_key_gate(args, environ, commands, progress) if _can_ask_host_keys(args) else None,
         )
     finally:
         progress.finish()
@@ -429,13 +435,13 @@ def _run(args: argparse.Namespace) -> ExitCode:
     if args.json:
         print(render_json(result.reports), end="")
     else:
-        paint = colorize if wants_color(sys.stdout, environ) else str
+        paint = emphasize if wants_emphasis(sys.stdout, environ) else str
         steps = TrustStepContext(gate_ran=result.host_key_gate_ran, commands=commands)
         render = render_report if args.details else render_overview
         for report, status in zip(result.reports, result.statuses, strict=True):
             print(paint(render(report, steps=steps, status=status, exit_code=int(code))), end="")
     for line in exit_lines(result, commands, code):
-        print(line, file=sys.stderr)
+        console.line(line)
     return code
 
 
@@ -515,8 +521,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return int(HANDLERS[args.subcommand](args))
     except UwoError as exc:
-        print(error_line(exc), file=sys.stderr)
+        console.line(error_line(exc))
         return int(_exit_code_for(exc))
     except KeyboardInterrupt:
-        print(f"{PROGRAM}: interrupted", file=sys.stderr)
+        console.line(f"{PROGRAM}: interrupted")
         return int(ExitCode.INTERRUPTED)

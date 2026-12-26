@@ -28,6 +28,7 @@ from pathlib import Path
 import pytest
 
 from tests.unit.test_security_inventory import Claim, CollectedItem, collection_mismatches, inventory
+from unifiwifioptimizer.cli.console import console
 
 pytest_plugins = ["pytester"]
 
@@ -142,3 +143,9 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             "\nERROR: security inventory: what ran and the gate's reading differ\n  " + "\n  ".join(problems) + "\n"
         )
         session.exitstatus = pytest.ExitCode.USAGE_ERROR
+
+
+@pytest.fixture(autouse=True)
+def _closed_console() -> None:
+    """The console is one per process; a test that left a prompt open must not end it in the next test's output."""
+    console.reset()

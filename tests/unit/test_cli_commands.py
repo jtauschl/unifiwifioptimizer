@@ -141,6 +141,7 @@ def test_a_first_run_without_a_configuration_exits_3_and_names_the_next_step(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "fresh"))
     assert cli.main(["run"]) == ExitCode.CONFIG
     assert capsys.readouterr().err == (
+        "  reading the configuration...\n"
         f"unifiwifioptimizer: error: {tmp_path / 'fresh' / 'unifiwifioptimizer' / 'config.yaml'}: "
         "not found; `unifiwifioptimizer init` creates it\n"
     )
@@ -153,6 +154,7 @@ def test_a_first_run_with_a_named_file_names_the_call_that_creates_that_file(
     named = tmp_path / "my dir" / "unifi.yaml"
     assert cli.main(["--config-file", str(named), "run"]) == ExitCode.CONFIG
     assert capsys.readouterr().err == (
+        "  reading the configuration...\n"
         f"unifiwifioptimizer: error: {named}: not found; `unifiwifioptimizer --config-file='{named}' init` creates it\n"
     )
 
@@ -620,6 +622,9 @@ def test_run_ends_the_progress_line_before_any_error_is_printed(
     events: list[str] = []
 
     class Recorder:
+        def phase_started(self, phase: object, subject: object) -> None:
+            pass
+
         def finish(self) -> None:
             events.append("finish")
 
@@ -645,12 +650,12 @@ def _run_on_terminal(argv: list[str]) -> str:
     return out.getvalue()
 
 
-def test_run_colors_the_marks_on_a_terminal_and_never_in_redirected_output(
+def test_run_emphasizes_the_marks_on_a_terminal_and_never_in_redirected_output(
     run_faked: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setenv("TERM", "xterm-256color")
-    assert "\x1b[31m✗\x1b[0m" in _run_on_terminal(["run", "--no-scan"])
+    assert "\x1b[1m✗\x1b[0m" in _run_on_terminal(["run", "--no-scan"])
     assert cli.main(["run", "--no-scan"]) == ExitCode.OK
     assert "\x1b" not in capsys.readouterr().out
 

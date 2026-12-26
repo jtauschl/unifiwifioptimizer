@@ -20,11 +20,13 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - Text output folds at 80 terminal cells in `run`, `run --details`, `sites` and `site`; a wide character counts as two cells.
 - Each WLAN title names its network and VLAN (`→ network IoT, VLAN 30`); the JSON evaluation carries `network` and `vlan` (reads `rest/networkconf`, GET).
 - The channel-reuse finding names its cause and remedy: add channels to the Channel AI list, reduce the width or accept co-channel reuse.
-- Check marks are colored on a terminal; redirected output, `--json`, `NO_COLOR` and `TERM=dumb` stay plain.
+- Check marks that ask for action are bold on a terminal; redirected output, `--json`, `NO_COLOR` and `TERM=dumb` stay plain.
 - `run --details` prints the complete text evidence.
 - The report ends with a legend of its marks and terms, and its header names the tool version.
 - `--help` lists the exit codes, and a partial run prints one stderr line per partial site with its reasons.
 - An interactive terminal shows one updating scan line during a scan, ended before any error message.
+- `run` announces each quiet step, and the scan line shows the access point's position or how many concurrent scans are done.
+- `init` asks on stderr, reads its three answers from a pipe, and reads no key where the terminal cannot hide it.
 - Optional `rf.client_tx_dbm_5g_upper` sets the assumed client power for 5 GHz channels 100–140; Minimum RSSI and Handoff Suggestions (802.11v) show it.
 - Advice that depends on another pending change carries a `deferred_by` mark in the text, the JSON and the result counts.
 - `derived.pending_tx_changes` counts only the power changes that can be applied now; `derived.waiting_items` counts the items that wait.

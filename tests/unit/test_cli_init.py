@@ -1,4 +1,6 @@
+import getpass
 import io
+import warnings
 from pathlib import Path
 
 import pytest
@@ -7,9 +9,10 @@ from unifiwifioptimizer.cli import init_command
 from unifiwifioptimizer.cli import main as cli
 from unifiwifioptimizer.cli.exit_codes import ExitCode
 from unifiwifioptimizer.cli.init_command import initial_config_text, run_init
+from unifiwifioptimizer.cli.prompt import init_secret
 from unifiwifioptimizer.config.loader import parse_yaml
 from unifiwifioptimizer.config.schema import Config
-from unifiwifioptimizer.domain.errors import ConfigError
+from unifiwifioptimizer.domain.errors import ConfigError, ToolEnvironmentError
 
 
 def test_initial_config_text_is_accepted_by_the_strict_loader_and_schema() -> None:
@@ -65,7 +68,7 @@ def test_run_init_refuses_an_existing_file(tmp_path: Path) -> None:
 def test_init_subcommand_reports_the_written_path(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(cli, "run_init", lambda path: path)
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: path)
     assert cli.main(["--config-file", "/tmp/new.yaml", "init"]) == ExitCode.OK
     assert "wrote /tmp/new.yaml (mode 0600)" in capsys.readouterr().err
 
@@ -80,7 +83,7 @@ def test_init_targets_the_default_location_even_when_only_a_legacy_file_exists(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     seen: list[Path] = []
 
-    def record(path: Path) -> Path:
+    def record(path: Path, **_: object) -> Path:
         seen.append(path)
         return path
 
@@ -96,22 +99,22 @@ def test_init_whose_input_ends_at_the_first_question_says_so_and_writes_nothing(
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     assert cli.main(["--config-file", str(target), "init"]) == ExitCode.ENVIRONMENT
     err = capsys.readouterr().err
-    assert (
-        err.startswith("unifiwifioptimizer: error: the input of init ended before the setup was finished")
-        and "run it in a terminal" in err
-    )
+    reading, error = err.splitlines()
+    assert reading.startswith("unifiwifioptimizer: reading the controller URL")
+    assert error.startswith("unifiwifioptimizer: error: the input of init ended before the setup was finished")
+    assert "give all three answers" in error
     assert "Traceback" not in err and not target.exists() and not target.parent.exists()
 
 
 def test_init_whose_input_ends_at_a_later_question_gets_the_same_answer(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def ended(_path: Path) -> Path:
+    def ended(_path: Path, **_: object) -> Path:
         raise EOFError
 
     monkeypatch.setattr(cli, "run_init", ended)
     assert cli.main(["--config-file", "/tmp/never.yaml", "init"]) == ExitCode.ENVIRONMENT
-    assert "run it in a terminal" in capsys.readouterr().err
+    assert "give all three answers" in capsys.readouterr().err
 
 
 FINGERPRINT_PROMPT = "Certificate fingerprint ({command} prints it; empty for CA verification): "
@@ -166,9 +169,92 @@ def test_init_through_main_asks_for_the_fingerprint_of_the_url_it_was_given_what
         return next(answers)
 
     real = run_init
-    monkeypatch.setattr(cli, "run_init", lambda path: real(path, prompt=prompt, secret_prompt=lambda _p: "key"))
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: real(path, prompt=prompt, secret_prompt=lambda _p: "key"))
     target = tmp_path / "home`config.yaml"
     assert cli.main(["--config-file", str(target), "init"]) == ExitCode.OK
     assert asked[1] == FINGERPRINT_PROMPT.format(
         command="`unifiwifioptimizer controller-fingerprint --url=https://unifi.example`"
     )
+
+
+def piped(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path, answers: str
+) -> tuple[int, str, Path, io.StringIO]:
+    target = tmp_path / "cfg" / "config.yaml"
+    stdin = io.StringIO(answers)
+    monkeypatch.setattr("sys.stdin", stdin)
+    monkeypatch.setattr("getpass.getpass", lambda *a, **k: pytest.fail("getpass on a pipe"))
+    code = cli.main(["--config-file", str(target), "init"])
+    return code, capsys.readouterr().err, target, stdin
+
+
+READING = (
+    "unifiwifioptimizer: reading the controller URL, the API key and the certificate fingerprint from standard input, "
+    "one per line"
+)
+
+
+@pytest.mark.security("T13")
+def test_piped_answers_write_the_file_without_any_question(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    code, err, target, _ = piped(monkeypatch, capsys, tmp_path, "https://unifi.example\nthe-key\n\n")
+    assert code == ExitCode.OK
+    assert err.splitlines()[0] == READING
+    assert "?" not in err and "Controller URL (" not in err and "the-key" not in err
+    assert 'api_key: "the-key"' in target.read_text()
+
+
+@pytest.mark.security("T13")
+def test_a_refused_piped_key_ends_init_before_the_fingerprint_is_read(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    code, err, target, stdin = piped(monkeypatch, capsys, tmp_path, "https://unifi.example\nbad key\nSHA256:x\n")
+    assert code == ExitCode.CONFIG and "controller.api_key" in err and "bad key" not in err
+    assert stdin.read() == "SHA256:x\n" and not target.exists()
+
+
+def test_a_refused_fingerprint_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    code, err, target, _ = piped(monkeypatch, capsys, tmp_path, "https://unifi.example\nk\nnot-a-fingerprint\n")
+    assert code == ExitCode.CONFIG and "controller.cert_fingerprint" in err and not target.exists()
+
+
+class _Stdin(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_a_terminal_on_stdin_without_one_on_stderr_reads_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    stdin = _Stdin("https://unifi.example\nk\n\n")
+    monkeypatch.setattr("sys.stdin", stdin)
+    target = tmp_path / "config.yaml"
+    assert cli.main(["--config-file", str(target), "init"]) == ExitCode.ENVIRONMENT
+    assert "stderr is not a terminal" in capsys.readouterr().err
+    assert stdin.read() == "https://unifi.example\nk\n\n" and not target.exists()
+
+
+def test_piped_init_over_an_existing_file_reads_and_announces_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    stdin = io.StringIO("https://unifi.example\nk\n\n")
+    monkeypatch.setattr("sys.stdin", stdin)
+    target = tmp_path / "config.yaml"
+    target.write_text("kept")
+    assert cli.main(["--config-file", str(target), "init"]) == ExitCode.CONFIG
+    (error,) = capsys.readouterr().err.splitlines()
+    assert error.startswith("unifiwifioptimizer: error: ") and "already exists" in error
+    assert stdin.read() == "https://unifi.example\nk\n\n" and target.read_text() == "kept"
+
+
+def test_a_terminal_that_cannot_hide_the_key_reads_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    def echoing(*args: object, **kwargs: object) -> str:
+        warnings.warn("echo", getpass.GetPassWarning, stacklevel=1)
+        return "read in the open"
+
+    monkeypatch.setattr("getpass.getpass", echoing)
+    with pytest.raises(ToolEnvironmentError, match="pipe the three answers"):
+        init_secret("API key: ")

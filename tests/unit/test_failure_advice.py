@@ -40,6 +40,7 @@ from unifiwifioptimizer.domain.scan import (
     failure_step,
     failure_words,
 )
+from unifiwifioptimizer.ports.progress import ScanPosition
 from unifiwifioptimizer.report.json import render_json
 from unifiwifioptimizer.report.safe_text import safe_text
 from unifiwifioptimizer.report.text import render_overview, render_report
@@ -282,7 +283,7 @@ def test_the_progress_line_from_a_real_producer_names_the_words_and_the_cause(
     assert failure_kind(error) is kind
     out = io.StringIO()
     progress = StderrProgress(out)
-    progress.scan_started("AP-1", 0, 3)
+    progress.scan_started("AP-1", ScanPosition(0, 1, 0, 3))
     progress.scan_finished("AP-1", ScanFailure(kind=kind, detail=error.cause or ""))
     assert out.getvalue() == f"    AP-1: scan failed ({FAILURE_ADVICE[kind].words}, pass 1/3){cause}\n"
 
@@ -290,9 +291,9 @@ def test_the_progress_line_from_a_real_producer_names_the_words_and_the_cause(
 def test_a_long_cause_is_cut_and_a_hostile_one_loses_its_escape_sequences() -> None:
     out = io.StringIO()
     progress = StderrProgress(out)
-    progress.scan_started("AP-1", 0, 3)
+    progress.scan_started("AP-1", ScanPosition(0, 1, 0, 3))
     progress.scan_finished("AP-1", ScanFailure(kind=ScanFailureKind.UNPARSABLE_OUTPUT, detail="y" * 1000))
-    progress.scan_started("AP-1", 1, 3)
+    progress.scan_started("AP-1", ScanPosition(0, 1, 1, 3))
     progress.scan_finished("AP-1", ScanFailure(kind=ScanFailureKind.UNPARSABLE_OUTPUT, detail="a\x1b[31mb"))
     long_line, hostile_line = out.getvalue().splitlines()
     assert long_line.endswith(": " + safe_text("y" * 1000, max_chars=MAX_CAUSE_CHARS)) and len(long_line) < 400

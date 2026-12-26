@@ -177,6 +177,12 @@ class ControllerConfig:
     timeout_s: int
 
 
+def parse_api_key(text: str, path: str) -> str:
+    if not API_KEY_RE.fullmatch(text):
+        raise ConfigError(path, "must be 1 to 512 printable ASCII characters without spaces")
+    return text
+
+
 def parse_controller_url(text: str, path: str) -> tuple[str, int]:
     """`https://host[:port]` → (host, port); credentials, path, query and fragment are refused."""
     if len(text) > MAX_PATH_CHARS:
@@ -236,8 +242,7 @@ def _controller(value: Value, env_api_key: str | None) -> ControllerConfig:
         api_key = env_api_key
     if not api_key:
         raise ConfigError(f"{path}.api_key", "missing; set it in the file or in UNIFI_API_KEY")
-    if not API_KEY_RE.fullmatch(api_key):
-        raise ConfigError(f"{path}.api_key", "must be 1 to 512 printable ASCII characters without spaces")
+    parse_api_key(api_key, f"{path}.api_key")
     ca_cert = _path(mapping, path, "ca_cert")
     fingerprint_text = _opt_text(mapping, path, "cert_fingerprint")
     if ca_cert is not None and fingerprint_text is not None:

@@ -43,6 +43,7 @@ from unifiwifioptimizer.domain.report import ScanState
 from unifiwifioptimizer.domain.run_status import RunVerdict
 from unifiwifioptimizer.domain.scan import ScanFailure, ScanFailureKind, ScanPass, ScanTarget
 from unifiwifioptimizer.domain.secrets import Secret
+from unifiwifioptimizer.ports.progress import Phase, ScanPosition
 
 from ..analysis.builders import PROFILES, hears, scan_pass
 
@@ -123,11 +124,14 @@ class RecordingProgress:
     def __init__(self) -> None:
         self.events: list[tuple[str, ...]] = []
 
+    def phase_started(self, phase: Phase, subject: str | None) -> None:
+        self.events.append(("phase", phase.value, str(subject)))
+
     def site_started(self, site_id: str, scanning: bool) -> None:
         self.events.append(("site", site_id, str(scanning)))
 
-    def scan_started(self, ap_name: str, pass_index: int, passes: int) -> None:
-        self.events.append(("scan", ap_name, str(pass_index), str(passes)))
+    def scan_started(self, ap_name: str, position: ScanPosition) -> None:
+        self.events.append(("scan", ap_name, str(position.pass_index), str(position.passes)))
 
     def scan_finished(self, ap_name: str, outcome: ScanPass | ScanFailure) -> None:
         self.events.append(("done", ap_name, type(outcome).__name__))
@@ -219,6 +223,37 @@ def test_the_environment_is_checked_before_the_passwords_and_only_when_a_site_sc
     # `--no-scan` skips both checks as well.
     result, _, scanner, _ = run(cfg, skip_scan=True, environment_check=broken_environment)
     assert scanner.calls == [] and result.reports[0].scan.state is ScanState.SKIPPED
+
+
+def test_each_quiet_step_is_announced_before_it_starts() -> None:
+    api = FakeApi()
+    progress = RecordingProgress()
+
+    def environment_check() -> None:
+        progress.events.append(("checked",))
+
+    original = api.sites
+    seen: list[list[tuple[str, ...]]] = []
+
+    def sites() -> Any:
+        seen.append(list(progress.events))
+        return original()
+
+    api.sites = sites  # type: ignore[method-assign]
+    run_analysis(
+        loaded({"default": scanning_site()}),
+        PROFILES,
+        api,
+        lambda: FakeScanner(api=api),
+        FixedClock(),
+        lambda s: None,
+        progress,
+        commands=PLAIN,
+        tool_version="0.5.0",
+        environment_check=environment_check,
+    )
+    assert progress.events[:3] == [("phase", "environment", "None"), ("checked",), ("phase", "reading_site", "default")]
+    assert ("phase", "reading_site", "default") in seen[0], "announced before the first request, not after"
 
 
 def test_every_site_is_resolved_read_and_prepared_before_the_first_scan() -> None:

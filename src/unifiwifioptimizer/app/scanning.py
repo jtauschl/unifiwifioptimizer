@@ -37,7 +37,7 @@ from unifiwifioptimizer.domain.scan import (
     SshAuthMethod,
     SshCredentials,
 )
-from unifiwifioptimizer.ports.progress import ScanProgress
+from unifiwifioptimizer.ports.progress import ScanPosition, ScanProgress
 from unifiwifioptimizer.ports.scanner import Scanner
 
 Sleep = Callable[[float], None]
@@ -218,17 +218,17 @@ class ScanOrchestrator:
         """Progress events come from this (the coordinating) thread only; the serial path reports each access
         point as it is reached, the pool reports every start first because the pool decides the order."""
         if concurrency <= 1 or len(targets) <= 1:
-            for target in targets:
+            for ap_index, target in enumerate(targets):
                 if progress is not None:
-                    progress.scan_started(target.ap_name, index, passes)
+                    progress.scan_started(target.ap_name, ScanPosition(ap_index, len(targets), index, passes))
                 outcome = self._scan_one(target)
                 if progress is not None:
                     progress.scan_finished(target.ap_name, outcome)
                 yield target, outcome
             return
         if progress is not None:
-            for target in targets:
-                progress.scan_started(target.ap_name, index, passes)
+            for ap_index, target in enumerate(targets):
+                progress.scan_started(target.ap_name, ScanPosition(ap_index, len(targets), index, passes))
         # Opt-in only (`scan_concurrency` > 1): concurrent scans make neighbors miss each other's beacons.
         with ThreadPoolExecutor(max_workers=min(concurrency, len(targets))) as pool:
             for target, outcome in zip(targets, pool.map(self._scan_one, targets), strict=True):

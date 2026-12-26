@@ -1,11 +1,10 @@
 """`init`: write a first configuration file interactively, never over an existing one."""
 
-import getpass
 from collections.abc import Callable
 from pathlib import Path
 
 from unifiwifioptimizer.config.loader import parse_yaml, write_new_private_file
-from unifiwifioptimizer.config.schema import Config, parse_controller_url
+from unifiwifioptimizer.config.schema import Config, parse_api_key, parse_controller_url
 from unifiwifioptimizer.domain.commands import controller_fingerprint_for
 from unifiwifioptimizer.domain.errors import ConfigError
 from unifiwifioptimizer.report.skeleton import yaml_scalar
@@ -27,7 +26,7 @@ def initial_config_text(url: str, api_key: str, fingerprint: str | None) -> str:
     return "\n".join(lines)
 
 
-def run_init(path: Path, prompt: Prompt = input, secret_prompt: Prompt = getpass.getpass) -> Path:
+def run_init(path: Path, *, prompt: Prompt, secret_prompt: Prompt) -> Path:
     """Ask for the controller URL, the API key and an optional certificate fingerprint; validate; write 0600."""
     try:
         path.stat()
@@ -40,6 +39,7 @@ def run_init(path: Path, prompt: Prompt = input, secret_prompt: Prompt = getpass
     url = prompt("Controller URL (https://host[:port]): ").strip()
     parse_controller_url(url, "controller.url")
     api_key = secret_prompt("API key (input hidden): ").strip()
+    parse_api_key(api_key, "controller.api_key")
     fingerprint = prompt(
         f"Certificate fingerprint ({controller_fingerprint_for(url)} prints it; empty for CA verification): "
     ).strip()

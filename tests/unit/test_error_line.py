@@ -252,9 +252,9 @@ def test_the_profiles_header_and_the_init_line_show_a_long_path_bounded(
     (header,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith("# --- overrides from")]
     assert header == f"# --- overrides from {bounded_path(str(long_path))} ---"
 
-    monkeypatch.setattr(cli, "run_init", lambda path: long_path)
+    monkeypatch.setattr(cli, "run_init", lambda path, **_: long_path)
     cli._init(argparse.Namespace(config_file=None, known_hosts=None))
-    err = capsys.readouterr().err
+    err = capsys.readouterr().err.splitlines()[-1]
     assert err.startswith(f"{PROGRAM}: wrote {bounded_path(str(long_path))} (mode 0600); ")
 
 

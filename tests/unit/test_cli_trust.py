@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 
+from tests.unit.app.test_trust import NoProgress
 from tests.unit.app.test_trust_decision import Memory, Scans, cand, subject
 from tests.unit.printed import PLAIN, given
 from tests.unit.test_cli_commands import SCANNING_SITE, FixtureApi, configured, loaded
@@ -16,6 +17,7 @@ from unifiwifioptimizer.app.run import RunResult
 from unifiwifioptimizer.app.trust import TrustOutcome, TrustPolicy, TrustReport, TrustResult, check_host_keys
 from unifiwifioptimizer.cli import main as cli
 from unifiwifioptimizer.cli.exit_codes import ExitCode
+from unifiwifioptimizer.cli.progress import StderrProgress
 from unifiwifioptimizer.cli.prompt import terminal_confirm
 from unifiwifioptimizer.domain.errors import ConfigError, HostKeyTrustError
 from unifiwifioptimizer.domain.hostkeys import TrustRefusalKind
@@ -221,7 +223,7 @@ def test_the_chain_from_the_decision_to_the_terminal_declines_with_the_warning_a
     check_host_keys(
         [subject()], store,
         TrustPolicy(assume_yes=False, accept_unverified=False, confirm=terminal_confirm, commands=PLAIN),
-        results.append, Scans([], [cand(1)]),
+        results.append, NoProgress(), Scans([], [cand(1)]),
     )  # fmt: skip
     assert [str(r.outcome) for r in results] == ["declined"] and store.rows == []
     assert capsys.readouterr().err.splitlines() == [
@@ -364,10 +366,12 @@ def test_the_run_gate_prints_the_step_of_a_refusal_on_stderr_through_the_real_ch
     from unifiwifioptimizer.app import trust as trust_module
 
     monkeypatch.setattr(trust_module, "keyscan", lambda address, port, key_type=None: [cand(1)])
-    gate = cli._host_key_gate(argparse.Namespace(config_file=None, known_hosts=tmp_path / "kh"), {}, PLAIN)
+    namespace = argparse.Namespace(config_file=None, known_hosts=tmp_path / "kh")
+    gate = cli._host_key_gate(namespace, {}, PLAIN, StderrProgress())
     gate([dataclasses.replace(subject(), controller_fingerprint=cand(2).sha256.text)])
     assert capsys.readouterr().err.splitlines() == [
-        "unifiwifioptimizer: checking host keys...",
+        "  checking host keys...",
+        "  reading the host key of AP-1...",
         "unifiwifioptimizer: AP-1: failed (controller fingerprint) none of the 1 offered host keys matches the "
         f"controller fingerprint; {EXPECTED_STEPS[TrustRefusalKind.KEY_MISMATCH_CONTROLLER]}",
     ]
@@ -423,6 +427,7 @@ def test_the_trust_command_and_the_gate_repeat_the_store_in_the_step_they_print(
         argparse.Namespace(config_file=Path("/etc/uwo/home.yaml"), known_hosts=store_path),
         {},
         given(config_file="/etc/uwo/home.yaml", known_hosts=str(store_path)),
+        StderrProgress(),
     )
     import dataclasses
 

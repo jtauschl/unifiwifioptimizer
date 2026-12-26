@@ -40,6 +40,7 @@ from unifiwifioptimizer.domain.scan import (
     SshAuthMethod,
 )
 from unifiwifioptimizer.domain.secrets import Secret
+from unifiwifioptimizer.ports.progress import ScanPosition
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 MGMT = MgmtSettings(
@@ -242,12 +243,40 @@ class LoggingScanner:
         return empty_pass()
 
 
+class PositionProgress:
+    def __init__(self) -> None:
+        self.positions: list[tuple[str, ScanPosition]] = []
+
+    def scan_started(self, ap_name: str, position: ScanPosition) -> None:
+        self.positions.append((ap_name, position))
+
+    def scan_finished(self, ap_name: str, outcome: ScanPass | ScanFailure) -> None:
+        pass
+
+
+@pytest.mark.parametrize("concurrency", [1, 4])
+def test_each_scan_start_says_where_it_stands_on_both_paths(concurrency: int) -> None:
+    cfg = loaded({"ssh": {}, "scan_passes": 2, "neighbors": NEIGHBORS})
+    site = cfg.config.sites["default"]
+    targets, unknown = build_targets(snapshot(), site, cfg)
+    progress = PositionProgress()
+    ScanOrchestrator(LoggingScanner([]), lambda s: None).scan_site(
+        "default", targets, unknown, 2, concurrency, progress
+    )
+    names = [t.ap_name for t in targets]
+    assert progress.positions == [
+        (name, ScanPosition(index, len(names), pass_index, 2))
+        for pass_index in range(2)
+        for index, name in enumerate(names)
+    ]
+
+
 class LoggingProgress:
     def __init__(self, log: list[tuple[str, str, int]]) -> None:
         self._log = log
 
-    def scan_started(self, ap_name: str, pass_index: int, passes: int) -> None:
-        self._log.append(("start", ap_name, pass_index))
+    def scan_started(self, ap_name: str, position: ScanPosition) -> None:
+        self._log.append(("start", ap_name, position.pass_index))
 
     def scan_finished(self, ap_name: str, outcome: ScanPass | ScanFailure) -> None:
         self._log.append(("done", ap_name, -1))
