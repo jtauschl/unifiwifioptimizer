@@ -20,7 +20,7 @@ from unifiwifioptimizer.domain.analysis import (
     WlanRoamingStatus,
 )
 from unifiwifioptimizer.domain.commands import PROGRAM
-from unifiwifioptimizer.domain.models import Band, DeviceState, FieldProblem, TxPowerMode
+from unifiwifioptimizer.domain.models import Band, DeviceState, FieldProblem, TxPowerMode, usable_power
 from unifiwifioptimizer.domain.ranges import bounds
 from unifiwifioptimizer.domain.report import (
     BEACON_EVIDENCE_GAP,
@@ -198,7 +198,7 @@ DIFF_COLUMN = 13
 MISSING_PRECONDITION: Mapping[BandTxOutcome, str] = {
     BandTxOutcome.SCAN_SKIPPED: "no scan ran",
     BandTxOutcome.DFS_WAIT: "radio in its DFS channel availability check",
-    BandTxOutcome.NOT_EVALUABLE: "the controller's power values are missing or outside the radio's range",
+    BandTxOutcome.NOT_EVALUABLE: "the controller's power values are missing or not usable",
     BandTxOutcome.NO_EVALUABLE_NEIGHBOR: "no configured neighbor could be evaluated",
     BandTxOutcome.NO_PEERS: "no configured neighbor on this band",
 }
@@ -513,6 +513,8 @@ def _min_rssi_missing(band: BandReport) -> str:
         return MISSING_PRECONDITION[BandTxOutcome.NO_PEERS]
     if band.tx.effective_dbm is None:
         return "the controller reports no effective power"
+    if _usable_dbm(band.tx) is None:
+        return "the controller's power is not usable (see the Transmit Power table)"
     return NO_RECOMMENDATION
 
 
@@ -532,13 +534,22 @@ def _min_rssi_value(rec: Recommendation, state: MinRssiState) -> str:
     return text
 
 
+def _usable_dbm(tx: TxSummaryReport) -> int | None:
+    """The sent power when it is above 0 dBm and inside the sent setting range.
+
+    The analysis applies the same rule and also drops a radio in its DFS check.
+    """
+    return usable_power(tx.effective_dbm, tx.min_dbm, tx.max_dbm)
+
+
 def _regulatory_cap(tx: TxSummaryReport) -> bool:
     """A Custom radio running below its configured power is held down by a cap; one above it has a stale value."""
+    usable = _usable_dbm(tx)
     return (
         tx.mode is TxPowerMode.CUSTOM
         and tx.configured_dbm is not None
-        and tx.effective_dbm is not None
-        and tx.effective_dbm < tx.configured_dbm
+        and usable is not None
+        and usable < tx.configured_dbm
     )
 
 
@@ -1050,9 +1061,10 @@ def _dbm(value: int | None) -> str:
 
 
 def _effective_eirp(tx: TxSummaryReport) -> int | None:
-    if tx.effective_dbm is None or tx.antenna_gain_dbi is None:
+    usable = _usable_dbm(tx)
+    if usable is None or tx.antenna_gain_dbi is None:
         return None
-    return tx.effective_dbm + tx.antenna_gain_dbi
+    return usable + tx.antenna_gain_dbi
 
 
 def _tx_mode(band: BandReport) -> str:

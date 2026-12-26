@@ -3,8 +3,11 @@ from datetime import UTC, datetime
 from ipaddress import ip_address
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from unifiwifioptimizer.domain.models import (
+    DFS_WAIT_STATE,
     AccessPoint,
     Band,
     BssidIndex,
@@ -17,6 +20,7 @@ from unifiwifioptimizer.domain.models import (
     SiteSnapshot,
     TxPowerMode,
     Vap,
+    usable_power,
 )
 
 
@@ -177,3 +181,87 @@ def test_models_are_immutable() -> None:
     ap = access_point("02:00:00:00:00:01", (Band.GHZ_2,))
     with pytest.raises(AttributeError):
         ap.name = "other"  # type: ignore[misc]
+
+
+def with_tx(
+    ap: AccessPoint, *, observed: int | None, minimum: int | None, maximum: int | None, state: str | None = "RUN"
+) -> AccessPoint:
+    band = Band.GHZ_5
+    radios = tuple(
+        dataclasses.replace(r, min_tx_dbm=minimum, max_tx_dbm=maximum) if r.band is band else r for r in ap.radios
+    )
+    stats_ = tuple(
+        dataclasses.replace(s, observed_tx_dbm=observed, state=state) if s.band is band else s for s in ap.radio_stats
+    )
+    return dataclasses.replace(ap, radios=radios, radio_stats=stats_)
+
+
+@pytest.mark.parametrize(
+    ("observed", "minimum", "maximum", "usable"),
+    [
+        (-3, None, None, None),
+        (-3, -10, 24, None),
+        (0, None, None, None),
+        (0, 0, 24, None),
+        (0, 6, 24, None),
+        (1, 6, 24, None),
+        (5, 6, 24, None),
+        (6, 6, 24, 6),
+        (15, 6, 24, 15),
+        (24, 6, 24, 24),
+        (25, 6, 24, None),
+        (29, 6, 24, None),
+        (1, None, None, 1),
+        (29, None, 24, None),
+        (29, 6, None, 29),
+        (5, 6, None, None),
+        (None, 6, 24, None),
+        (None, None, None, None),
+    ],
+)
+def test_usable_power_is_the_observed_value_above_zero_inside_the_sent_bounds(
+    observed: int | None, minimum: int | None, maximum: int | None, usable: int | None
+) -> None:
+    assert usable_power(observed, minimum, maximum) == usable
+
+
+@given(
+    observed=st.integers(-50, 60),
+    minimum=st.one_of(st.none(), st.integers(-5, 30)),
+    maximum=st.one_of(st.none(), st.integers(-5, 40)),
+)
+@example(observed=0, minimum=0, maximum=24)
+@example(observed=-1, minimum=-5, maximum=None)
+def test_usable_power_property(observed: int, minimum: int | None, maximum: int | None) -> None:
+    expected = (
+        observed
+        if observed > 0 and (minimum is None or observed >= minimum) and (maximum is None or observed <= maximum)
+        else None
+    )
+    assert usable_power(observed, minimum, maximum) == expected
+
+
+@given(
+    observed=st.one_of(st.none(), st.integers(-10, 45)),
+    minimum=st.one_of(st.none(), st.integers(0, 30)),
+    maximum=st.one_of(st.none(), st.integers(0, 40)),
+    state=st.sampled_from(["RUN", "DFS_WAIT", None]),
+)
+def test_the_access_point_reads_the_rule_with_its_radio_bounds_and_the_dfs_wait(
+    observed: int | None, minimum: int | None, maximum: int | None, state: str | None
+) -> None:
+    ap = with_tx(
+        access_point("02:00:00:00:00:01", (Band.GHZ_2, Band.GHZ_5)),
+        observed=observed, minimum=minimum, maximum=maximum, state=state,
+    )  # fmt: skip
+    expected = None if state == DFS_WAIT_STATE else usable_power(observed, minimum, maximum)
+    assert ap.usable_tx_dbm(Band.GHZ_5) == expected
+
+
+def test_a_power_without_statistics_or_a_radio_is_not_usable_and_a_missing_radio_checks_only_the_sign() -> None:
+    ap = access_point("02:00:00:00:00:01", (Band.GHZ_2,))
+    assert ap.usable_tx_dbm(Band.GHZ_6) is None
+    only_stats = dataclasses.replace(ap, radios=(), radio_stats=(stats(Band.GHZ_2, 10),))
+    assert only_stats.usable_tx_dbm(Band.GHZ_2) == 10
+    no_stats = dataclasses.replace(ap, radio_stats=())
+    assert no_stats.usable_tx_dbm(Band.GHZ_2) is None

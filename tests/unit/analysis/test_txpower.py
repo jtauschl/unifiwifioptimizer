@@ -318,6 +318,53 @@ def test_row_4_names_an_eirp_only_where_the_reading_fits_the_setting_range_plus_
     assert ("as an EIRP it would fit 24 dBm plus 5 dBi" in warning.message) is hint
 
 
+@pytest.mark.parametrize(
+    ("observed", "min_tx", "message"),
+    [
+        (0, 0, "the controller reports 0 dBm, which is no transmit power"),
+        (0, 6, "the controller reports 0 dBm, outside the setting range 6 to 24 dBm"),
+        (1, 6, "the controller reports 1 dBm, outside the setting range 6 to 24 dBm"),
+        (
+            29,
+            6,
+            "the controller reports 29 dBm, outside the setting range 6 to 24 dBm; "
+            "as an EIRP it would fit 24 dBm plus 5 dBi",
+        ),
+    ],
+)
+def test_row_4_refuses_a_power_the_rule_calls_unusable_and_recommends_nothing_from_it(
+    observed: int, min_tx: int, message: str
+) -> None:
+    ap = with_stats(
+        with_radio(custom("AP-4", Band.GHZ_5, 18, 24, min_tx=min_tx), Band.GHZ_5, antenna_gain_dbi=5),
+        Band.GHZ_5,
+        observed_tx_dbm=observed,
+    )
+    # A neighbor far below the corridor: a number taken for a power would raise the radio.
+    result = run(ap, [measured("AP-2", -90)])
+    assert result.outcome is BandTxOutcome.NOT_EVALUABLE and result.recommendation is None
+    (warning,) = result.findings
+    assert warning.severity is Severity.WARNING and warning.code == "tx_not_evaluable"
+    assert warning.message == message
+    assert result.summary.effective_dbm == observed
+
+
+@pytest.mark.parametrize(("observed", "minimum"), [(1, 6), (5, 6), (0, 0)])
+def test_a_power_below_the_minimum_demonstrates_no_cap(observed: int, minimum: int) -> None:
+    radio = custom("AP-3", Band.GHZ_5, current=observed, configured=24, max_tx=24, min_tx=minimum)
+    summary = summary_of(radio)
+    assert (summary.effective_max_dbm, summary.effective_max_source) == (24, MaxSource.MODEL)
+    assert summary.effective_max_reason is MaxReason.NO_TABLE
+
+
+def test_a_power_above_the_maximum_does_not_refute_the_reported_limit() -> None:
+    # Limit 23 dBm less 5 dBi is 18; a reading of 29 is above the radio's own range, so it says nothing of the table.
+    radio = with_radio(auto("AP-3", Band.GHZ_5, current=29, configured=29), Band.GHZ_5, antenna_gain_dbi=5)
+    summary = summary_of(radio, table=phy_table(23.0))
+    assert (summary.effective_max_dbm, summary.effective_max_source) == (18, MaxSource.REPORTED)
+    assert summary.effective_max_reason is None
+
+
 def test_row_5_no_peer_on_the_band_emits_nothing() -> None:
     result = run(custom("AP-3", Band.GHZ_5, 15), [])
     assert result.outcome is BandTxOutcome.NO_PEERS and result.recommendation is None and result.findings == ()

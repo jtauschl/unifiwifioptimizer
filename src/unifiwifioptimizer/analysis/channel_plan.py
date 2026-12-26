@@ -184,7 +184,7 @@ def _band(
                 power = calibrated_ceilings(
                     geom.channel,
                     geom.width_mhz,
-                    stats.observed_tx_dbm,
+                    ap.usable_tx_dbm(band),
                     _setting_cap(configured),
                     configured.max_tx_dbm,
                     configured.antenna_gain_dbi,

@@ -61,10 +61,11 @@ on any DFS channel), or simply not sighted.
 **Reciprocity.** The path loss is the same in both directions; only the transmit powers differ. When B
 did not hear A but A heard B, `A at B ≈ (B at A) + P_A − P_B` substitutes the missing reading and is
 marked as predicted. It is not applied when A itself could not have been heard (offline, in its DFS
-check), when the peer is unknown, or when the peer is offline (a reading of an offline radio is stale).
+check), when the peer is unknown, or when the peer is offline (a reading of an offline radio is stale), nor when
+either power is not usable (below).
 
 **Receiver difference.** When both directions were measured, `(A at B) − (B at A) − (P_A − P_B)` is the two
-receivers' disagreement. It is carried per pair; at 5 dB or more (IEEE 802.11 RCPI accuracy is ±5 dB per
+receivers' disagreement. It is not computed while either power is not usable (below). It is carried per pair; at 5 dB or more (IEEE 802.11 RCPI accuracy is ±5 dB per
 receiver) the report says so, because every AP is then judged by the other chipset's receiver.
 
 ## 4. Transmit Power
@@ -94,7 +95,7 @@ carries the evidence behind it, strongest first:
    succeeded, the access point reports no per-channel limits (a driver that prints every limit as 0 dBm, such as the
    U6 Lite's, is among them), the passes disagree, the limits belong to another channel, an occupied channel has no
    positive limit, the controller sent no antenna gain, or the radio contradicts the table. A radio in a DFS
-   channel-availability check, or one that reports a zero or negative power, demonstrates and refutes nothing:
+   channel-availability check, or one whose reported power is not usable, demonstrates and refutes nothing:
    its reported or model level stands.
 
 An increase above the demonstrated power is marked as unverified headroom, whether the ceiling is reported or only
@@ -112,7 +113,7 @@ is the first matching row:
 | # | Condition | Outcome |
 | --- | --- | --- |
 | 1–3 | scan skipped; AP offline; radio in its DFS channel-availability check | nothing judged (the DFS case says how long to wait: 60 s, 600 s on channels 120–128) |
-| 4 | effective power, minimum or maximum missing, or the effective power outside the radio's own range | not evaluable, no defaults |
+| 4 | effective power, minimum or maximum missing, or the effective power not usable (not above 0 dBm, or outside the radio's own setting range) | not evaluable, no defaults |
 | 5 | no configured neighbor on the band | nothing |
 | 6 | a neighbor missed in **both** directions with working scans | below the maximum: raise to the maximum; at the maximum: coverage gap (no reading supports a hand-off; verify with clients) |
 | 7 | no evaluable neighbor at all | not evaluable; every neighbor named with its reason |
@@ -124,11 +125,19 @@ is the first matching row:
 | 13 | otherwise | the clamped shift |
 
 A band without a recommendation (rows 1–3, 4, 5 and 7) states what it lacks: `no scan ran`, `radio in its DFS channel
-availability check`, `the controller's power values are missing or outside the radio's range`, `no configured neighbor
+availability check`, `the controller's power values are missing or not usable`, `no configured neighbor
 on this band`, `no configured neighbor could be evaluated`. The JSON `outcome` names the row (`not_evaluable` for row 4,
 `no_evaluable_neighbor` for row 7). The Minimum RSSI row of such a band shows the controller's own state (`disabled`,
 `enabled at N dBm`, `enabled, value not sent`; the JSON `min_rssi` carries `enabled` and `dbm`) and, where it has no
-recommendation, its own reason: no scan or DFS check first, then no configured neighbor, then no effective power.
+recommendation, its own reason: no scan or DFS check first, then no configured neighbor, then no effective power,
+then a power that is not usable.
+
+**A usable power.** The controller's effective power counts only when it is above 0 dBm and inside the setting range
+(minimum and maximum) the controller sent for the radio; a bound it did not send is not checked. The analysis reads the
+power through this one rule wherever it computes with it, and it does not compute with the power of a radio in its DFS
+check (row 3). A power that is not usable is handled like a missing one; the text names the case at row 4, the reason
+of the Minimum RSSI row, the causes that mark a WLAN `Incomplete` (§7), and the reciprocity and receiver difference of
+§3. The report shows no EIRP value and no regulatory-cap note for it.
 
 The weakest evaluable reading is an upper bound of the true weakest, so an **increase** is safe while a
 neighbor is unevaluated; a reduction, a confirmation or a "too strong" verdict is not, and the report
@@ -225,10 +234,11 @@ an ordering advisory: the disconnect would fire before the hand-off suggestion.
 The comparison is between the recommended values at the radio's current effective power — the WLAN
 threshold of §7 and the Minimum RSSI value to set (moved into the controller's range where needed), converted back
 to the downlink — not the values configured today; a pending
-transmit-power change moves the trigger on the downlink. The trigger compared is the WLAN's threshold
-as this radio sees it on the downlink — the controller applies one uplink value per WLAN (§7), so at an access
-point whose own derived value lies above it, it fires at a weaker signal than that derived value would, and at one
-whose derived value lies below the controller's range, at a stronger signal.
+transmit-power change moves the trigger on the downlink. The trigger compared is the lowest, over the WLANs the radio
+broadcasts that have an OK target, of the WLAN's threshold as this radio sees it on the downlink — the controller
+applies one uplink value per WLAN (§7), so at an access point whose own derived value lies above it, it fires at a
+weaker signal than that derived value would, and at one whose derived value lies below the controller's range, at a
+stronger signal.
 
 **No alternative access point.** Ubiquiti's own article on Minimum RSSI states that the access point sends a
 de-authentication packet and that it is up to the client to find a better access point; the client may connect back to
@@ -292,7 +302,7 @@ the report prints the derived value either way.
 
 Incomplete data never produces a silently optimistic value: a broadcasting AP without a configured neighbor
 that also broadcasts the WLAN, a missing peer reading, an unresolvable AP group or a group member that is
-not an access point of the site mark the WLAN `Incomplete` with the reason, and no threshold is passed to the
+not an access point of the site, an access point in its DFS check and an access point whose reported power is not usable mark the WLAN `Incomplete` with the reason, and no threshold is passed to the
 check. A WLAN not broadcasting 5 GHz is `N/A`; a single-AP WLAN has no hand-off target and is `N/A` too.
 Whenever a 5 GHz transmit-power change is pending on a broadcasting AP, the report notes that the threshold
 follows the effective power — apply the power change first.
@@ -409,7 +419,7 @@ that the script already makes (`SECURITY.md` lists them). A table from another P
 the weakest reported 20 MHz limit is projected to a conducted TX ceiling after the controller's antenna
 gain and the setting's limit: the configured value in Custom mode, the hardware maximum under High and Auto; the
 fixed Low and Medium levels are unknown. The driver-dependent projection is used only when the observed current
-TX agrees with the current channel's projection within 1 dB; every candidate ceiling is then shifted by that rounding
+TX is usable and agrees with the current channel's projection within 1 dB; every candidate ceiling is then shifted by that rounding
 step, so a candidate in the same sub-band shows neither gain nor loss. Missing, zero, changing or inconsistent PHY
 tables remain unknown; an unknown candidate has no inferred gain. The projection is an **upper bound**, not
 a measurement of future TX. For a measured AP pair, a possible TX increase raises the transmitter's
@@ -444,7 +454,7 @@ reading (strictly between −100 and 0 dBm) and whose access point and radio the
 report shows how many clients there are, the weakest signal, and how many sit below that radio's recommended
 Minimum RSSI. The comparison uses the same reference as the controller: the signal an access point measures from
 its client, the uplink. Client counts appear only for a radio that receives a Minimum RSSI recommendation: it has
-configured neighbors and a known effective power, was scanned, and is neither offline nor waiting for the DFS
+configured neighbors and a usable effective power, was scanned, and is neither offline nor waiting for the DFS
 channel availability check; with `--no-scan` none appear. Sightings that cannot be placed on a radio (an unknown
 access point, no signal) are counted once per site and named as such.
 

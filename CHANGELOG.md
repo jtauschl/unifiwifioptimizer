@@ -110,6 +110,7 @@ Give UniFi operators verified, actionable RF and WLAN-profile recommendations on
 - `docs/ALGORITHM.md` notes that neighbor RSSI is an AP-to-AP beacon reading, not a client link-budget proxy.
 
 ### Fixed
+- A power of 0 dBm or outside the radio's setting range no longer feeds Minimum RSSI, Handoff Suggestions or neighbor estimates; it is not evaluable.
 - The report prints each note and its advice whole instead of cutting it at 160 characters.
 - A list of access point names shows the first five and ends in "and N more", also in the JSON `message`.
 - A `--known-hosts` path that is no file (`.`, `/`, a directory, a link) is refused with exit code 3, before any contact and without lock file.

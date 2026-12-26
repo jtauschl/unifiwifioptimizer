@@ -6,6 +6,8 @@ every expected threshold can be derived by hand from those round numbers."""
 from collections.abc import Mapping
 from dataclasses import replace
 
+import pytest
+
 from unifiwifioptimizer.analysis.neighbors import build_matrix
 from unifiwifioptimizer.analysis.roaming_targets import (
     WlanRoamingTarget,
@@ -153,6 +155,47 @@ def test_incomplete_missing_sighting() -> None:
     result = target(snap, groups_wlan("Guest", "g1"), neighbors, scan)
     assert result is not None and result.status is WlanRoamingStatus.INCOMPLETE
     assert any(r.startswith("AP-1: no reading of neighbor AP-2 (") for r in result.reasons)
+
+
+PAIR_NEIGHBORS = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+
+
+def measured_pair(snap: SiteSnapshot) -> WlanRoamingTarget:
+    """AP-1 and AP-2 broadcast the WLAN and hear each other directly at -70, so no cell is missing."""
+    scan = sightings(snap, ("AP-1", "AP-2", -70), ("AP-2", "AP-1", -70))
+    result = target(snap, groups_wlan("Corp", "g1"), PAIR_NEIGHBORS, scan)
+    assert result is not None
+    return result
+
+
+@pytest.mark.parametrize(("name", "observed"), [("AP-1", 29), ("AP-2", 29), ("AP-1", 1), ("AP-2", 0)])
+def test_a_sent_power_that_is_not_usable_makes_the_target_incomplete_with_its_own_reason(
+    name: str, observed: int
+) -> None:
+    snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
+    control = measured_pair(snap)
+    assert control.status is WlanRoamingStatus.OK
+    hostile = with_ap(snap, with_stats(ap_named(snap, name), Band.GHZ_5, observed_tx_dbm=observed))
+    result = measured_pair(hostile)
+    assert result.status is WlanRoamingStatus.INCOMPLETE and result.threshold_dbm is None
+    assert result.reasons == (f"{name}: the 5 GHz power the controller reports is not usable",)
+    assert [d.ap for d in result.per_ap] == [n for n in ("AP-1", "AP-2") if n != name]
+
+
+def test_an_unsent_power_keeps_the_old_handoff_reason() -> None:
+    snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
+    unsent = with_ap(snap, with_stats(ap_named(snap, "AP-2"), Band.GHZ_5, observed_tx_dbm=None))
+    result = measured_pair(unsent)
+    assert result.status is WlanRoamingStatus.INCOMPLETE
+    assert result.reasons == ("AP-2: no effective 5 GHz power reported",)
+
+
+def test_a_radio_in_its_dfs_check_is_named_as_that_in_the_target_and_not_computed_from_its_stale_reading() -> None:
+    snap = with_groups(SNAP, ("g1", ("AP-1", "AP-2")))
+    waiting = with_ap(snap, with_stats(ap_named(snap, "AP-2"), Band.GHZ_5, state="DFS_WAIT"))
+    result = measured_pair(waiting)
+    assert result.status is WlanRoamingStatus.INCOMPLETE and result.threshold_dbm is None
+    assert result.reasons == ("AP-2: the 5 GHz radio is in its DFS channel availability check",)
 
 
 def test_na_2g_only_wlan() -> None:

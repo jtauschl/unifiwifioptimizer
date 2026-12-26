@@ -48,7 +48,7 @@ class BandTxOutcome(StrEnum):
     SCAN_SKIPPED = "scan_skipped"
     OFFLINE = "offline"
     DFS_WAIT = "dfs_wait"
-    # Row 4: the controller's power values are missing or outside the radio's range.
+    # Row 4: the controller's power values are missing or not usable (usable: above 0 dBm and inside the setting range).
     NOT_EVALUABLE = "not_evaluable"
     # Row 5: no configured neighbor has a radio on this band.
     NO_PEERS = "no_peers"

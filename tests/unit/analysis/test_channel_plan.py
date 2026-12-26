@@ -486,11 +486,11 @@ def test_an_access_point_excluded_from_channel_ai_does_not_block_the_band() -> N
     assert band_result(excluded, scan).status == "recommended"
 
 
-def _power_scan(snap: SiteSnapshot, frequency_mhz: int = 5300) -> SiteScan:
+def _power_scan(snap: SiteSnapshot, frequency_mhz: int = 5300, limit_dbm: float = 23.0) -> SiteScan:
     table = PhyChannelPower(
         phy_index=2,
         current_frequency_mhz=frequency_mhz,
-        limits=tuple((channel, 23.0) for channel in (52, 56, 60, 64))
+        limits=tuple((channel, limit_dbm) for channel in (52, 56, 60, 64))
         + tuple((channel, 30.0) for channel in (100, 104, 108, 112, 116, 120, 124, 128)),
     )
     ap1_pass = scan_pass(five=band_scan(Band.GHZ_5, (reading(snap, "AP-2", Band.GHZ_5, -70),)))
@@ -527,3 +527,19 @@ def test_a_power_table_for_another_frequency_than_the_controller_reports_is_unkn
     # The AP's table says it serves channel 52 while the controller reports channel 60.
     other = band_result(snap, _power_scan(snap, 5260), Band.GHZ_5)
     assert not other.power_opportunities and "2 radio(s) lack calibrated channel-power evidence" in other.data_gaps
+
+
+def test_a_power_above_the_radios_maximum_is_unknown_to_the_power_calibration_not_a_ceiling() -> None:
+    # A 29 dBm limit less 5 dBi leaves 24 dBm, the radio's maximum. Calibration accepts a reading within one dB of
+    # that projection, so 24 is a ceiling and 25 would be one too if the radio's own range did not refuse it.
+    snap, _ = pair_site()
+    custom_24 = with_radio(
+        ap_named(snap, "AP-2"), Band.GHZ_5, tx_power_mode=TxPowerMode.CUSTOM, configured_tx_dbm=24, max_tx_dbm=24
+    )
+
+    def gaps(observed: int) -> tuple[str, ...]:
+        changed = with_ap(snap, with_stats(custom_24, Band.GHZ_5, observed_tx_dbm=observed))
+        return band_result(changed, _power_scan(changed, limit_dbm=29.0), Band.GHZ_5).data_gaps
+
+    assert "1 radio(s) lack calibrated channel-power evidence" in gaps(24)
+    assert "2 radio(s) lack calibrated channel-power evidence" in gaps(25)

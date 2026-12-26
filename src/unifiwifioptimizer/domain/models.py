@@ -106,6 +106,19 @@ class RadioStats:
     client_count: int | None
 
 
+def usable_power(observed: int | None, min_dbm: int | None, max_dbm: int | None) -> int | None:
+    """The observed transmit power when a radio can have run at it: above 0 dBm and inside the setting range the
+    controller sent; None otherwise. The controller's parser admits 0 to 40 dBm for the power and both bounds, so
+    0, and any value outside the range, is a reading the analysis must not treat as a power."""
+    if observed is None or observed <= 0:
+        return None
+    if min_dbm is not None and observed < min_dbm:
+        return None
+    if max_dbm is not None and observed > max_dbm:
+        return None
+    return observed
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Vap:
     """One BSS the access point broadcasts (`vap_table`)."""
@@ -155,6 +168,15 @@ class AccessPoint:
 
     def stats(self, band: Band) -> RadioStats | None:
         return next((s for s in self.radio_stats if s.band is band), None)
+
+    def usable_tx_dbm(self, band: Band) -> int | None:
+        """The power the radio runs at, for every reader that computes with it: None while the radio waits in its
+        DFS channel availability check (its readings are stale) and for a value `usable_power` refuses."""
+        radio, stats = self.radio(band), self.stats(band)
+        if stats is None or stats.state == DFS_WAIT_STATE:
+            return None
+        min_dbm, max_dbm = (radio.min_tx_dbm, radio.max_tx_dbm) if radio is not None else (None, None)
+        return usable_power(stats.observed_tx_dbm, min_dbm, max_dbm)
 
     @property
     def bands(self) -> frozenset[Band]:

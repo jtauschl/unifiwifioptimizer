@@ -716,3 +716,83 @@ def test_a_minimum_rssi_enabled_without_a_value_says_the_controller_sent_none() 
     (rec,) = [r for r in band_of(report, "AP-2", Band.GHZ_2).recommendations if r.setting == "min_rssi"]
     assert rec.kind is RecommendationKind.CHANGE and rec.current is None
     assert rec.reason == "enabled, but the controller sent no value"
+
+
+# --- an observed power the radio cannot have run at is not a number anywhere in the analysis -------------------
+
+
+def _handoff_pair(observed_ap2: int | None = None, *, one_way: bool = False) -> SiteAnalysisInput:
+    """AP-1 and AP-2 alone broadcast the WLAN, Minimum RSSI is enabled on both, and each hears the other at -66 on
+    5 GHz (`one_way`: AP-2's 5 GHz scan failed, so AP-1's cell of AP-2 is a reciprocity substitute)."""
+    base = replace(golden_input(), rf=RfSettings(client_tx_dbm=15))
+    pair = with_groups(fixture_snapshot(), ("g1", ("AP-1", "AP-2")))
+    for name in ("AP-1", "AP-2"):
+        pair = with_ap(pair, with_radio(ap_named(pair, name), Band.GHZ_5, min_rssi_enabled=True, min_rssi_dbm=-80))
+    if observed_ap2 is not None:
+        pair = with_ap(pair, with_stats(ap_named(pair, "AP-2"), Band.GHZ_5, observed_tx_dbm=observed_ap2))
+    pair = replace(pair, wlans=(groups_wlan("SSID-1", "g1"),))
+    ap2_scan = (
+        scan_pass(five=band_scan(Band.GHZ_5, (), BandScanStatus.FAILED))
+        if one_way
+        else hears(pair, "AP-2", **{"AP-1": {Band.GHZ_2: -70, Band.GHZ_5: -66}})
+    )
+    scan = site_scan(
+        pair,
+        {"AP-1": [hears(pair, "AP-1", **{"AP-2": {Band.GHZ_2: -70, Band.GHZ_5: -66}})], "AP-2": [ap2_scan]},
+    )
+    neighbors = {"AP-1": frozenset({"AP-2"}), "AP-2": frozenset({"AP-1"})}
+    return replace(base, snapshot=pair, scan=scan, neighbors=neighbors)
+
+
+def _settings(report: SiteReport, ap: str) -> list[str]:
+    return [r.setting for r in band_of(report, ap, Band.GHZ_5).recommendations]
+
+
+@pytest.mark.parametrize("observed", [0, 1, 29])
+def test_a_power_below_the_minimum_or_above_the_maximum_gets_no_minimum_rssi_and_no_handoff_contribution(
+    observed: int,
+) -> None:
+    # AP-2's 5 GHz range is 6 to 24 dBm: 0 and 1 are below it, 29 above.
+    control = analyze_site(_handoff_pair())
+    (ok,) = control.roaming
+    assert (ok.status, ok.threshold_dbm) == (WlanRoamingStatus.OK, -72)
+    assert _settings(control, "AP-2") == [TX_POWER, "min_rssi"]
+    assert "receiver_diff" not in codes(band_of(control, "AP-1", Band.GHZ_5).findings)
+
+    report = analyze_site(_handoff_pair(observed))
+    assert band_of(report, "AP-2", Band.GHZ_5).outcome is BandTxOutcome.NOT_EVALUABLE
+    assert _settings(report, "AP-2") == []
+    assert "min_rssi_before_roaming" not in codes(band_of(report, "AP-2", Band.GHZ_5).findings)
+    (target,) = report.roaming
+    assert (target.status, target.threshold_dbm) == (WlanRoamingStatus.INCOMPLETE, None)
+    assert target.reasons == ("AP-2: the 5 GHz power the controller reports is not usable",)
+    roaming_check = next(c for e in report.compliance.evaluations for c in e.checks if c.code == "roaming_assistant")
+    assert roaming_check.status.value == "incomplete"
+    # The peer keeps its own recommendations and loses the offset it computed from the unusable power.
+    assert _settings(report, "AP-1") == [TX_POWER, "min_rssi"]
+    (neighbor,) = band_of(report, "AP-1", Band.GHZ_5).neighbors
+    assert neighbor.rssi_dbm == -66 and neighbor.receiver_diff_db is None
+    assert "receiver_diff" not in codes(band_of(report, "AP-1", Band.GHZ_5).findings)
+
+
+def test_a_power_that_is_not_usable_turns_the_peers_reciprocity_cell_into_a_blocking_one() -> None:
+    control = analyze_site(_handoff_pair(one_way=True))
+    peer = band_of(control, "AP-1", Band.GHZ_5)
+    assert peer.outcome is BandTxOutcome.IN_CORRIDOR
+    assert [n.source for n in peer.neighbors] == [ReadingSource.RECIPROCITY]
+    hostile = analyze_site(_handoff_pair(29, one_way=True))
+    stale = band_of(hostile, "AP-1", Band.GHZ_5)
+    assert stale.outcome is BandTxOutcome.NO_EVALUABLE_NEIGHBOR and TX_POWER not in _settings(hostile, "AP-1")
+    (neighbor,) = stale.neighbors
+    assert neighbor.rssi_dbm is None and neighbor.source is None
+
+
+def test_a_power_that_is_not_usable_removes_the_clients_counted_on_that_radio() -> None:
+    inp = golden_input(clients=True)
+    assert band_of(analyze_site(inp), "AP-2", Band.GHZ_5).clients is not None
+    odd = replace(
+        inp, snapshot=with_ap(inp.snapshot, with_stats(ap_named(inp.snapshot, "AP-2"), Band.GHZ_5, observed_tx_dbm=29))
+    )
+    band = band_of(analyze_site(odd), "AP-2", Band.GHZ_5)
+    assert band.outcome is BandTxOutcome.NOT_EVALUABLE and band.clients is None
+    assert "min_rssi" not in [r.setting for r in band.recommendations]

@@ -395,7 +395,7 @@ def _band_report(
     findings.extend(f for f in channels.findings if f.subject == ap.name and f.band is band)
     findings.extend(_band_scan_findings(ap, band, scan, configured, partial, [c.peer for c in cells]))
     clients_report: ClientReport | None = None
-    tx_eff = tx.summary.effective_dbm
+    tx_eff = ap.usable_tx_dbm(band)
     judged = tx.outcome not in (BandTxOutcome.OFFLINE, BandTxOutcome.DFS_WAIT, BandTxOutcome.SCAN_SKIPPED)
     if cells and tx_eff is not None and judged:
         min_rssi = recommend_band_min_rssi(ap, band, corridor, tx_eff, inp.rf)

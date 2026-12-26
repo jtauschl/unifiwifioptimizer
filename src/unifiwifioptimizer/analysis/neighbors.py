@@ -129,11 +129,6 @@ def reduce_band_passes(scan: ApScan | None, band: Band) -> BandUsage:
     return BandUsage(status=statuses[-1], usable_passes=(), cac_active_in_every_pass=False)
 
 
-def _effective_tx(ap: AccessPoint, band: Band) -> int | None:
-    stats = ap.stats(band)
-    return stats.observed_tx_dbm if stats is not None else None
-
-
 def _in_cac(ap: AccessPoint, band: Band) -> bool:
     stats = ap.stats(band)
     return stats is not None and stats.state == DFS_WAIT_STATE
@@ -320,7 +315,7 @@ def _reciprocal(
     if subject is None or peer is None or reason in NOT_RECIPROCITY_ELIGIBLE:
         return None
     reverse, _ = direct.get((peer.name, subject.name, band), (None, 0))
-    tx_subject, tx_peer = _effective_tx(subject, band), _effective_tx(peer, band)
+    tx_subject, tx_peer = subject.usable_tx_dbm(band), peer.usable_tx_dbm(band)
     if reverse is None or tx_subject is None or tx_peer is None:
         return None
     return predict_reverse_rssi(reverse, tx_subject, tx_peer)
@@ -336,7 +331,7 @@ def _receiver_diff(
     if subject is None or peer is None:
         return None
     reverse, _ = direct.get((peer.name, subject.name, band), (None, 0))
-    tx_subject, tx_peer = _effective_tx(subject, band), _effective_tx(peer, band)
+    tx_subject, tx_peer = subject.usable_tx_dbm(band), peer.usable_tx_dbm(band)
     if reverse is None or tx_subject is None or tx_peer is None:
         return None
     return forward - reverse - (tx_subject - tx_peer)

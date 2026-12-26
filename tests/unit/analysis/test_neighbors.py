@@ -21,8 +21,8 @@ from unifiwifioptimizer.analysis.neighbors import (
     symmetric_neighbors,
 )
 from unifiwifioptimizer.domain.analysis import MissingReason, ReadingSource
-from unifiwifioptimizer.domain.models import Band
-from unifiwifioptimizer.domain.scan import ApScan, BandScanStatus, ScanFailure, ScanFailureKind, ScanPass
+from unifiwifioptimizer.domain.models import Band, SiteSnapshot
+from unifiwifioptimizer.domain.scan import ApScan, BandScanStatus, ScanFailure, ScanFailureKind, ScanPass, SiteScan
 from unifiwifioptimizer.rf.constants import CCA_PREAMBLE_DETECT_DBM, RCPI_ACCURACY_DB
 
 from .builders import (
@@ -260,6 +260,65 @@ def test_reciprocity_needs_both_effective_powers() -> None:
     )
     c = cell(build_matrix(no_power, scan, PAIR, scan_skipped=False), "AP-1", Band.GHZ_2, "AP-2")
     assert c.rssi_dbm is None and c.reason is MissingReason.PEER_SCAN_EMPTY
+
+
+def _one_way_scan(snap: SiteSnapshot, band: Band, rssi: int) -> SiteScan:
+    """AP-1 heard AP-2 at `rssi`; AP-2's scan of the band failed, so AP-1's cell of AP-2 is a reciprocity candidate."""
+    failed = band_scan(band, (), BandScanStatus.FAILED)
+    ap2 = scan_pass(two=failed) if band is Band.GHZ_2 else scan_pass(five=failed)
+    return site_scan(snap, {"AP-1": [hears(snap, "AP-1", **{"AP-2": {band: rssi}})], "AP-2": [ap2]})
+
+
+def _both_way_scan(snap: SiteSnapshot, band: Band, forward: int, reverse: int) -> SiteScan:
+    return site_scan(
+        snap,
+        {
+            "AP-2": [hears(snap, "AP-2", **{"AP-1": {band: forward}})],
+            "AP-1": [hears(snap, "AP-1", **{"AP-2": {band: reverse}})],
+        },
+    )
+
+
+@pytest.mark.parametrize("hostile", [29, 1, 0])
+def test_a_power_that_is_not_usable_gives_no_reciprocity_substitute_and_no_receiver_difference(hostile: int) -> None:
+    # AP-2's 2.4 GHz range is 6 to 23 dBm; the valid case is the substitute of the test above (-59).
+    odd = with_ap(SNAP, with_stats(ap_named(SNAP, "AP-2"), Band.GHZ_2, observed_tx_dbm=hostile))
+    predicted = cell(
+        build_matrix(odd, _one_way_scan(odd, Band.GHZ_2, -70), PAIR, scan_skipped=False), "AP-1", Band.GHZ_2, "AP-2"
+    )
+    assert predicted.rssi_dbm is None and predicted.source is None
+    assert predicted.reason is MissingReason.PEER_SCAN_FAILED and predicted.blocking
+    diff = cell(
+        build_matrix(odd, _both_way_scan(odd, Band.GHZ_2, -70, -83), PAIR, scan_skipped=False),
+        "AP-1",
+        Band.GHZ_2,
+        "AP-2",
+    )
+    assert diff.rssi_dbm == -70 and diff.receiver_diff_db is None
+    other_way = cell(
+        build_matrix(odd, _both_way_scan(odd, Band.GHZ_2, -70, -83), PAIR, scan_skipped=False),
+        "AP-2",
+        Band.GHZ_2,
+        "AP-1",
+    )
+    assert other_way.rssi_dbm == -83 and other_way.receiver_diff_db is None
+
+
+def test_a_peer_in_its_dfs_check_gives_no_reciprocity_substitute_and_no_receiver_difference() -> None:
+    waiting = with_ap(SNAP, with_stats(ap_named(SNAP, "AP-2"), Band.GHZ_5, state="DFS_WAIT"))
+    scan = site_scan(
+        waiting,
+        {
+            "AP-1": [hears(waiting, "AP-1", **{"AP-2": {Band.GHZ_5: -70}})],
+            "AP-2": [scan_pass()],
+        },
+    )
+    c = cell(build_matrix(waiting, scan, PAIR, scan_skipped=False), "AP-1", Band.GHZ_5, "AP-2")
+    assert c.rssi_dbm is None and c.source is None and c.reason is MissingReason.PEER_DFS_WAIT
+    # The same pair measured both ways: the stale peer's power does not enter the offset.
+    both = _both_way_scan(waiting, Band.GHZ_5, -70, -83)
+    measured_both = cell(build_matrix(waiting, both, PAIR, scan_skipped=False), "AP-1", Band.GHZ_5, "AP-2")
+    assert measured_both.rssi_dbm == -70 and measured_both.receiver_diff_db is None
 
 
 def test_a_both_way_miss_is_a_verdict_not_a_blocking_peer() -> None:

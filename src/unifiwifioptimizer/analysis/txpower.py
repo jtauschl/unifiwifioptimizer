@@ -60,7 +60,7 @@ def effective_maximum(ap: AccessPoint, band: Band, table: PhyChannelPower | MaxR
     radio, stats = ap.radio(band), ap.stats(band)
     if radio is None or stats is None or radio.max_tx_dbm is None or stats.observed_tx_dbm is None:
         return None
-    observed = None if stats.state == DFS_WAIT_STATE or stats.observed_tx_dbm <= 0 else stats.observed_tx_dbm
+    observed = ap.usable_tx_dbm(band)
     ceiling = (
         table
         if isinstance(table, MaxReason)
@@ -161,6 +161,20 @@ def _not_sent_text(missing: Sequence[str]) -> str:
     return f"the controller did not send {', '.join(missing)}"
 
 
+def _unusable_text(ap: AccessPoint, band: Band, current: int, min_tx: int, max_tx: int) -> str:
+    if min_tx <= current <= max_tx:
+        return f"the controller reports {current} dBm, which is no transmit power"
+    radio = ap.radio(band)
+    gain = radio.antenna_gain_dbi if radio is not None else None
+    # A value above the maximum may be an EIRP; below the minimum nothing makes it one.
+    eirp = (
+        f"; as an EIRP it would fit {max_tx} dBm plus {gain} dBi"
+        if gain and max_tx < current <= max_tx + gain + 1
+        else ""
+    )
+    return f"the controller reports {current} dBm, outside the setting range {bounds(min_tx, max_tx)} dBm{eirp}"
+
+
 def _no_neighbor_evaluable_text(cells: Sequence[PeerReading]) -> str:
     return f"no configured neighbor could be evaluated ({_reason_text(cells)})"
 
@@ -255,22 +269,12 @@ def analyze_band_tx(
             BandTxOutcome.NOT_EVALUABLE,
             findings=[_finding(Severity.WARNING, "tx_not_evaluable", ap, band, _not_sent_text(missing))],
         )
-    if not min_tx <= current <= max_tx:
-        radio = ap.radio(band)
-        gain = radio.antenna_gain_dbi if radio is not None else None
-        eirp = (
-            f"; as an EIRP it would fit {max_tx} dBm plus {gain} dBi" if gain and current <= max_tx + gain + 1 else ""
-        )
+    if ap.usable_tx_dbm(band) is None:
         return result(
             BandTxOutcome.NOT_EVALUABLE,
             findings=[
                 _finding(
-                    Severity.WARNING,
-                    "tx_not_evaluable",
-                    ap,
-                    band,
-                    f"the controller reports {current} dBm, outside the setting range "
-                    f"{bounds(min_tx, max_tx)} dBm{eirp}",
+                    Severity.WARNING, "tx_not_evaluable", ap, band, _unusable_text(ap, band, current, min_tx, max_tx)
                 )
             ],
         )

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from unifiwifioptimizer.analysis.neighbors import NeighborMatrix, PeerReading
 from unifiwifioptimizer.domain.analysis import ReadingSource, RoamingCap, RoamingThreshold, WlanRoamingStatus
-from unifiwifioptimizer.domain.models import AccessPoint, Band, SiteSnapshot, WlanConfig
+from unifiwifioptimizer.domain.models import DFS_WAIT_STATE, AccessPoint, Band, SiteSnapshot, WlanConfig
 from unifiwifioptimizer.rf.constants import (
     ROAMING_ASSISTANT_MAX_DBM,
     ROAMING_ASSISTANT_MIN_DBM,
@@ -86,9 +86,14 @@ def broadcasting_aps(wlan: WlanConfig, snapshot: SiteSnapshot) -> tuple[tuple[st
     return tuple(sorted(names)), tuple(reasons)
 
 
-def _tx_eff(ap: AccessPoint) -> int | None:
+def _no_power_reason(ap: AccessPoint) -> str:
+    """Why an access point has no usable 5 GHz power, from the most specific cause to the generic one."""
     stats = ap.stats(Band.GHZ_5)
-    return stats.observed_tx_dbm if stats is not None else None
+    if stats is None or stats.observed_tx_dbm is None:
+        return f"{ap.name}: no effective 5 GHz power reported"
+    if stats.state == DFS_WAIT_STATE:
+        return f"{ap.name}: the 5 GHz radio is in its DFS channel availability check"
+    return f"{ap.name}: the 5 GHz power the controller reports is not usable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,9 +160,12 @@ def roaming_target(
             for cell in missing:
                 incomplete.append(f"{name}: no reading of neighbor {cell.peer} ({cell.why.words})")
             continue
-        tx_eff = _tx_eff(ap)
-        if weakest is None or tx_eff is None:
+        tx_eff = ap.usable_tx_dbm(Band.GHZ_5)
+        if weakest is None:
             incomplete.append(f"{name}: no effective 5 GHz power reported")
+            continue
+        if tx_eff is None:
+            incomplete.append(_no_power_reason(ap))
             continue
         stats = ap.stats(Band.GHZ_5)
         assumed_client_tx = rf.client_tx_assumption(

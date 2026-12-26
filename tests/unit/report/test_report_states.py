@@ -97,7 +97,8 @@ def without_effective_power(inp: SiteAnalysisInput, ap: str = "AP-3") -> SiteAna
 
 
 NONE = "none"
-POWER_VALUES = "the controller's power values are missing or outside the radio's range"
+POWER_VALUES = "the controller's power values are missing or not usable"
+POWER_NOT_USABLE = "the controller's power is not usable (see the Transmit Power table)"
 # (state, how to build it, access point, band, table cells, note under the row, minimum-RSSI row)
 # The cells are mode, set, effective, EIRP, target and target EIRP.
 CASES: list[tuple[str, Callable[[SiteAnalysisInput], SiteAnalysisInput], str, Band, list[str], str, str]] = [
@@ -405,3 +406,50 @@ def test_a_check_incomplete_for_another_cause_does_not_swallow_the_targets_reaso
     assert "older API without roaming_assistant_na_*" in overview and "more: --details" not in overview
     details = render_report(analyze_site(older), width=None, steps=PLAIN_STEPS, status=PLAIN_STATUS, exit_code=0)
     assert "AP-3: no reading of neighbor AP-4 (not sighted)" in details
+
+
+# AP-3 2.4 GHz is Custom at 11 dBm with the range 6 to 23 dBm and 3 dBi.
+UNUSABLE_POWERS: list[tuple[str, int, dict[str, object], str]] = [
+    ("zero with a minimum of 0", 0, {"min_tx_dbm": 0}, "the controller reports 0 dBm, which is no transmit power"),
+    ("below the minimum", 1, {}, "the controller reports 1 dBm, outside the setting range 6 to 23 dBm"),
+    ("above the maximum", 29, {}, "the controller reports 29 dBm, outside the setting range 6 to 23 dBm"),
+]
+
+
+def with_observed_power(
+    inp: SiteAnalysisInput, ap: str, band: Band, observed: int, **radio: object
+) -> SiteAnalysisInput:
+    changed = with_stats(with_radio(ap_named(inp.snapshot, ap), band, **radio), band, observed_tx_dbm=observed)
+    return replace(inp, snapshot=with_ap(inp.snapshot, changed))
+
+
+@pytest.mark.parametrize(
+    ("state", "observed", "radio", "message"), UNUSABLE_POWERS, ids=[case[0] for case in UNUSABLE_POWERS]
+)
+def test_the_overview_says_that_a_sent_power_is_not_usable_and_derives_nothing_from_it(
+    state: str, observed: int, radio: dict[str, object], message: str
+) -> None:
+    inp = with_observed_power(golden_input(), "AP-3", Band.GHZ_2, observed, **radio)
+    cells = ["Custom", "11 dBm", f"{observed} dBm", NONE, NONE, NONE]
+    assert tx_state(inp, "AP-3", Band.GHZ_2) == (cells, POWER_VALUES), state
+    assert min_rssi_row(inp, "AP-3", Band.GHZ_2) == f"    · {MIN_RSSI:<34} disabled; {POWER_NOT_USABLE}", state
+
+
+@pytest.mark.parametrize(
+    ("state", "observed", "radio", "message"), UNUSABLE_POWERS, ids=[case[0] for case in UNUSABLE_POWERS]
+)
+def test_the_details_report_says_the_same_and_prints_no_regulatory_cap_for_it(
+    state: str, observed: int, radio: dict[str, object], message: str
+) -> None:
+    text = details_text(with_observed_power(golden_input(), "AP-3", Band.GHZ_2, observed, **radio))
+    cells = ["Custom", "11 dBm", f"{observed} dBm", NONE, NONE, NONE]
+    assert tx_table.entries(text)[("AP-3", "2.4 GHz")] == (cells, POWER_VALUES), state
+    assert f"Minimum RSSI             disabled; {POWER_NOT_USABLE}" in setup_rows(text), state
+    (line,) = [ln for ln in text.splitlines() if f"TX {observed} dBm (configured 11 dBm" in ln]
+    assert line.startswith("  2.4 GHz  (channel 6, ") and "regulatory cap" not in line, state
+    assert f"  * {message}" in text.splitlines(), state
+
+
+def test_a_radio_without_a_scan_shows_no_eirp_for_a_power_above_its_maximum() -> None:
+    inp = with_observed_power(golden_input(skip_scan=True), "AP-1", Band.GHZ_2, 29)
+    assert tx_state(inp, "AP-1", Band.GHZ_2) == (["Auto", NONE, "29 dBm", NONE, NONE, NONE], "no scan ran")
